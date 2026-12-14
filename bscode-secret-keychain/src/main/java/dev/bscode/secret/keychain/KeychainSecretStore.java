@@ -4,16 +4,23 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.util.Dictionary;
 import java.util.Hashtable;
-import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceFactory;
 import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.component.annotations.ReferenceCardinality;
+import org.osgi.service.component.annotations.ReferencePolicy;
+import org.osgi.service.component.annotations.ReferencePolicyOption;
 
 import dev.bscode.api.secret.SecretStore;
-import dev.bscode.api.secret.SecretStoreException;
+import dev.bscode.audit.AuditEvent;
+import dev.bscode.audit.AuditLog;
 
 /**
  * Registers a {@link SecretStore} backed by the OS keychain, but only when one is available,
@@ -24,6 +31,7 @@ public class KeychainSecretStore {
 
     private static final Logger LOG = System.getLogger(KeychainSecretStore.class.getName());
 
+    private final AtomicReference<AuditLog> auditLog = new AtomicReference<>();
     private ServiceRegistration<SecretStore> registration;
 
     @Activate
@@ -41,7 +49,39 @@ public class KeychainSecretStore {
         }
         Dictionary<String, Object> props = new Hashtable<>();
         props.put("bscode.secret.backend", backend.name());
-        registration = context.registerService(SecretStore.class, new Store(backend), props);
+        KeychainBackend found = backend;
+        // A factory: each bundle gets its own store, so the audit log can name who read which secret.
+        registration = context.registerService(SecretStore.class, new ServiceFactory<SecretStore>() {
+            @Override
+            public SecretStore getService(Bundle bundle, ServiceRegistration<SecretStore> reg) {
+                return new AuditedSecretStore(found, bundle.getSymbolicName(), KeychainSecretStore.this::audit);
+            }
+
+            @Override
+            public void ungetService(Bundle bundle, ServiceRegistration<SecretStore> reg, SecretStore store) {
+            }
+        }, props);
+    }
+
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
+            policyOption = ReferencePolicyOption.GREEDY)
+    void setAuditLog(AuditLog log) {
+        auditLog.set(log);
+    }
+
+    void unsetAuditLog(AuditLog log) {
+        auditLog.compareAndSet(log, null);
+    }
+
+    private void audit(AuditEvent event) {
+        AuditLog log = auditLog.get();
+        if (log != null) {
+            try {
+                log.record(event);
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, "Audit log failed", e);
+            }
+        }
     }
 
     @Deactivate
@@ -49,53 +89,6 @@ public class KeychainSecretStore {
         if (registration != null) {
             registration.unregister();
             registration = null;
-        }
-    }
-
-    private record Store(KeychainBackend backend) implements SecretStore {
-
-        @Override
-        public String backendName() {
-            return backend.name();
-        }
-
-        @Override
-        public Optional<String> get(String key) throws SecretStoreException {
-            checkKey(key);
-            try {
-                return backend.get(key);
-            } catch (Exception e) {
-                throw new SecretStoreException("Could not read secret '" + key + "': " + e.getMessage(), e);
-            }
-        }
-
-        @Override
-        public void put(String key, String secret) throws SecretStoreException {
-            checkKey(key);
-            if (secret == null) {
-                throw new IllegalArgumentException("secret is null");
-            }
-            try {
-                backend.put(key, secret);
-            } catch (Exception e) {
-                throw new SecretStoreException("Could not store secret '" + key + "': " + e.getMessage(), e);
-            }
-        }
-
-        @Override
-        public void delete(String key) throws SecretStoreException {
-            checkKey(key);
-            try {
-                backend.delete(key);
-            } catch (Exception e) {
-                throw new SecretStoreException("Could not delete secret '" + key + "': " + e.getMessage(), e);
-            }
-        }
-
-        private static void checkKey(String key) {
-            if (key == null || key.isBlank() || key.length() > 200 || key.chars().anyMatch(Character::isISOControl)) {
-                throw new IllegalArgumentException("Invalid secret key");
-            }
         }
     }
 }

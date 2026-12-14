@@ -13,6 +13,7 @@
 
   <dependencies>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId></dependency>
     <dependency><groupId>net.java.dev.jna</groupId><artifactId>jna</artifactId></dependency>
   </dependencies>
 

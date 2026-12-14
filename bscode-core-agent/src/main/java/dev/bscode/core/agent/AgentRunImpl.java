@@ -22,6 +22,8 @@ import dev.bscode.api.model.ChatMessage;
 import dev.bscode.api.model.ChatRequest;
 import dev.bscode.api.model.ChatResult;
 import dev.bscode.api.model.ModelProvider;
+import dev.bscode.audit.AuditCategories;
+import dev.bscode.audit.AuditEvent;
 import dev.bscode.api.tool.RiskLevel;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolProvider;
@@ -72,6 +74,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
             thread = null;
             service.runEnded(this);
         }
+        auditRun(result);
         try {
             listener.onFinished(result);
         } catch (RuntimeException e) {
@@ -181,32 +184,67 @@ final class AgentRunImpl implements AgentRun, Runnable {
         }
     }
 
+    /** Runs one tool call, after approval when needed, and reports it to the audit log. */
     private ToolResult runTool(ToolCall call, BoundTool tool) throws InterruptedException {
+        AuditEvent audit = AuditEvent.of(AuditCategories.TOOL, "call")
+                .with("tool", call.name())
+                .with("provider", tool != null ? tool.provider().id() : "")
+                .with("risk", tool != null ? tool.spec().risk() : "")
+                .with("arguments", call.arguments());
         if (tool == null) {
-            return ToolResult.error("Unknown tool: " + call.name());
+            return audited(audit.with("approval", "none"), ToolResult.error("Unknown tool: " + call.name()));
         }
+        String approved = "not needed (read-only)";
         if (tool.spec().risk() != RiskLevel.READ_ONLY) {
             ApprovalHandler approval = service.approvalHandler();
             if (approval == null) {
-                return ToolResult.error("Denied: no approval UI is available to confirm this tool call.");
+                return denied(audit.with("approval", "no approval UI"),
+                        "Denied: no approval UI is available to confirm this tool call.");
             }
             try {
                 if (!approval.approve(call, tool.spec()).toCompletableFuture().get()) {
-                    return ToolResult.error("The user denied this tool call.");
+                    return denied(audit.with("approval", "denied by the user"), "The user denied this tool call.");
                 }
+                approved = "approved by the user";
             } catch (ExecutionException e) {
-                return ToolResult.error("Approval failed: " + e.getCause());
+                return denied(audit.with("approval", "failed"), "Approval failed: " + e.getCause());
             }
         }
+        audit = audit.with("approval", approved);
         try {
             ToolResult result = tool.provider().invoke(call);
-            return result != null ? result : ToolResult.error("Tool returned no result");
+            return audited(audit, result != null ? result : ToolResult.error("Tool returned no result"));
         } catch (InterruptedException e) {
+            service.audit(audit.with("error", "cancelled").outcome(AuditEvent.Outcome.FAILURE));
             throw e;
         } catch (Exception e) {
             LOG.log(Level.DEBUG, "Tool " + call.name() + " failed", e);
-            return ToolResult.error(e.toString());
+            return audited(audit, ToolResult.error(e.toString()));
         }
+    }
+
+    private ToolResult audited(AuditEvent audit, ToolResult result) {
+        service.audit(result.error()
+                ? audit.with("error", result.content()).outcome(AuditEvent.Outcome.FAILURE)
+                : audit);
+        return result;
+    }
+
+    private ToolResult denied(AuditEvent audit, String message) {
+        service.audit(audit.outcome(AuditEvent.Outcome.DENIED));
+        return ToolResult.error(message);
+    }
+
+    /** Which model answered this run; never the prompts or answers. */
+    private void auditRun(AgentResult result) {
+        AuditEvent audit = AuditEvent.of(AuditCategories.MODEL, "run")
+                .with("provider", request.model().providerId())
+                .with("model", request.model().modelId())
+                .with("result", result.outcome());
+        if (result.outcome() == AgentOutcome.FAILED) {
+            audit = audit.with("error", String.valueOf(result.error())).outcome(AuditEvent.Outcome.FAILURE);
+        }
+        service.audit(audit);
     }
 
     private void checkCancelled() {

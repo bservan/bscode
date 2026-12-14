@@ -33,6 +33,9 @@ import org.osgi.service.metatype.annotations.Designate;
 
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.api.secret.SecretStore;
+import dev.bscode.audit.AuditCategories;
+import dev.bscode.audit.AuditEvent;
+import dev.bscode.audit.AuditLog;
 import dev.bscode.api.tool.RiskLevel;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolProvider;
@@ -72,6 +75,7 @@ public class McpServerConnection implements ToolProvider {
     private static final int STDERR_LINES = 20;
 
     private final AtomicReference<SecretStore> secretStore = new AtomicReference<>();
+    private final AtomicReference<AuditLog> auditLog = new AtomicReference<>();
     private final Deque<String> stderrTail = new ArrayDeque<>();
     private final Object lock = new Object();
 
@@ -95,6 +99,7 @@ public class McpServerConnection implements ToolProvider {
     private volatile String status = "Not connected yet";
     private volatile McpSyncClient client;
     private volatile ProcessHandle serverProcess;
+    private volatile boolean connected;
 
     private Thread connector; // guarded by lock
     private boolean closed;   // guarded by lock
@@ -109,6 +114,35 @@ public class McpServerConnection implements ToolProvider {
 
     void unsetSecretStore(SecretStore store) {
         secretStore.compareAndSet(store, null);
+    }
+
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
+            policyOption = ReferencePolicyOption.GREEDY)
+    void setAuditLog(AuditLog log) {
+        auditLog.set(log);
+    }
+
+    void unsetAuditLog(AuditLog log) {
+        auditLog.compareAndSet(log, null);
+    }
+
+    /** Which server, how it is reached; never the token or environment values. */
+    private void audit(String action, AuditEvent.Outcome outcome, String detailKey, Object detail) {
+        AuditLog log = auditLog.get();
+        if (log == null) {
+            return;
+        }
+        String transport = config.transport();
+        AuditEvent event = AuditEvent.of(AuditCategories.MCP, action).outcome(outcome)
+                .with("server", serverName)
+                .with("transport", transport)
+                .with(McpServerConfig.TRANSPORT_STDIO.equals(transport) ? "command" : "url",
+                        McpServerConfig.TRANSPORT_STDIO.equals(transport) ? config.command() : config.url());
+        try {
+            log.record(detailKey == null ? event : event.with(detailKey, detail));
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "Audit log failed", e);
+        }
     }
 
     @Activate
@@ -143,7 +177,11 @@ public class McpServerConnection implements ToolProvider {
                 Thread.currentThread().interrupt();
             }
         }
+        boolean wasConnected = connected;
         shutDown();
+        if (wasConnected) {
+            audit("disconnected", AuditEvent.Outcome.SUCCESS, null, null);
+        }
     }
 
     /** Closes the connection, then stops the server process tree (listed before the launcher exits). */
@@ -208,7 +246,10 @@ public class McpServerConnection implements ToolProvider {
             setTools(listAllTools(c));
             McpSchema.Implementation info = init.serverInfo();
             status = "Connected to " + (info != null ? info.name() + " " + info.version() : "server");
+            connected = true;
             LOG.log(Level.INFO, "MCP server {0}: {1}, {2} tools", serverName, status, catalog.specs().size());
+            audit("connected", AuditEvent.Outcome.SUCCESS, "serverInfo",
+                    info != null ? info.name() + " " + info.version() : "");
         } catch (Exception e) {
             rememberProcess(transport);
             if (isClosed()) {
@@ -216,6 +257,7 @@ public class McpServerConnection implements ToolProvider {
             }
             status = "Could not connect: " + message(e) + stderrSummary();
             LOG.log(Level.WARNING, "MCP server " + serverName + ": " + status, e);
+            audit("connect.failed", AuditEvent.Outcome.FAILURE, "error", message(e));
             shutDown(); // don't leave a half-started server running
         }
     }

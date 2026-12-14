@@ -38,6 +38,8 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit</artifactId></dependency>
     <!-- MCP SDK with Reactor and JSpecify as bundles. slf4j-api is left out: bscode-logging exports it. -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><exclusions><exclusion><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId></dependency>

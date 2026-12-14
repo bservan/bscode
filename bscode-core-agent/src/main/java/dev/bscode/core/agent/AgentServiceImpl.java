@@ -22,6 +22,8 @@ import dev.bscode.api.agent.AgentService;
 import dev.bscode.api.agent.ApprovalHandler;
 import dev.bscode.api.model.ModelProvider;
 import dev.bscode.api.tool.ToolProvider;
+import dev.bscode.audit.AuditEvent;
+import dev.bscode.audit.AuditLog;
 
 /**
  * Tracks the model providers, tool providers and approval handler that are registered right now,
@@ -35,6 +37,7 @@ public class AgentServiceImpl implements AgentService {
     private final Map<String, ModelProvider> modelProviders = new ConcurrentHashMap<>();
     private final CopyOnWriteArrayList<ToolProvider> toolProviders = new CopyOnWriteArrayList<>();
     private final AtomicReference<ApprovalHandler> approvalHandler = new AtomicReference<>();
+    private final AtomicReference<AuditLog> auditLog = new AtomicReference<>();
     private final Set<AgentRunImpl> runs = ConcurrentHashMap.newKeySet();
 
     // ---- model providers ----------------------------------------------------------------
@@ -74,6 +77,16 @@ public class AgentServiceImpl implements AgentService {
         approvalHandler.set(handler);
     }
 
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
+            policyOption = ReferencePolicyOption.GREEDY)
+    void setAuditLog(AuditLog log) {
+        auditLog.set(log);
+    }
+
+    void unsetAuditLog(AuditLog log) {
+        auditLog.compareAndSet(log, null);
+    }
+
     void unsetApprovalHandler(ApprovalHandler handler) {
         approvalHandler.compareAndSet(handler, null);
     }
@@ -105,6 +118,18 @@ public class AgentServiceImpl implements AgentService {
 
     ApprovalHandler approvalHandler() {
         return approvalHandler.get();
+    }
+
+    /** Reports to the audit log, if one runs. Never throws. */
+    void audit(AuditEvent event) {
+        AuditLog log = auditLog.get();
+        if (log != null) {
+            try {
+                log.record(event);
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, "Audit log failed", e);
+            }
+        }
     }
 
     void runEnded(AgentRunImpl run) {

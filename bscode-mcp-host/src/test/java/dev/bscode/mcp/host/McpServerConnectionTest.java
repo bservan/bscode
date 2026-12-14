@@ -34,6 +34,7 @@ import dev.bscode.api.tool.RiskLevel;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolResult;
 import dev.bscode.api.tool.ToolSpec;
+import dev.bscode.audit.AuditEvent;
 
 @Timeout(60)
 class McpServerConnectionTest {
@@ -67,12 +68,21 @@ class McpServerConnectionTest {
                 (proxy, method, args) -> method.getName().equals("getBundle") ? bundle : null);
     }
 
+    private final List<AuditEvent> audit = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+    private List<String> auditActions() {
+        synchronized (audit) {
+            return audit.stream().map(e -> e.action() + ":" + e.outcome()).toList();
+        }
+    }
+
     private McpServerConnection start(Map<String, Object> values) {
         McpServerConnection connection = new McpServerConnection();
         // what DS injects in the app
         connection.jsonMapperSupplier = new dev.bscode.mcp.json.Jackson2McpJsonMapperSupplier();
         connection.schemaValidatorSupplier =
                 new dev.bscode.mcp.json.NonValidatingSchemaValidatorSupplier(connection.jsonMapperSupplier);
+        connection.setAuditLog(audit::add);
         connection.activate(config(values), bundleContext());
         started.add(connection);
         return connection;
@@ -196,6 +206,10 @@ class McpServerConnectionTest {
 
         await("server process to exit", () -> !server.isAlive());
         await("helper process to exit", () -> !helper.isAlive());
+        assertEquals(List.of("connected:SUCCESS", "disconnected:SUCCESS"), auditActions());
+        assertEquals("test", audit.get(0).details().get("server"));
+        assertEquals("test-server 1.2.3", audit.get(0).details().get("serverInfo"));
+        assertTrue(audit.get(0).details().get("command").contains(TestMcpServer.class.getName()));
         assertTrue(c.tools().isEmpty());
         assertTrue(call(c, "test__echo", "{}").error());
     }
@@ -210,6 +224,8 @@ class McpServerConnectionTest {
         await("failure", () -> c.status().startsWith("Could not"));
 
         assertTrue(c.status().contains("no.such.MainClass"), c.status());
+        await("audit", () -> !audit.isEmpty());
+        assertEquals(List.of("connect.failed:FAILURE"), auditActions());
         assertTrue(c.tools().isEmpty());
     }
 
