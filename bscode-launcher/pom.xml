@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>dev.bscode</groupId>
+    <artifactId>bscode-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>bscode-launcher</artifactId>
+  <name>bscode :: Launcher</name>
+  <description>Plain JAR (not a bundle): starts an embedded Felix framework and the app's bundles.</description>
+
+  <dependencies>
+    <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.framework</artifactId></dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Not a bundle: drop the bnd manifest setting inherited from the parent. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration combine.self="override">
+          <archive>
+            <manifest><mainClass>dev.bscode.launcher.Main</mainClass></manifest>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

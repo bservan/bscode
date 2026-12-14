@@ -1,0 +1,69 @@
+# bscode
+
+A cross-platform desktop AI client: chat, agent mode with tools, local or remote models,
+and plugins you can install, update or remove while the app runs.
+
+Java 21 · OSGi (Apache Felix) · Declarative Services · JavaFX · Maven + bnd
+
+## Build and run
+
+```sh
+mvn clean package
+bscode-dist/target/bscode/bscode.sh        # Windows: bscode.cmd
+```
+
+By default it talks to Ollama on `http://localhost:11434/v1`. To use other servers, see `conf/` below.
+
+## Layout of the built app
+
+```
+bscode/
+  lib/            launcher + Felix framework (class path), lib/javafx (module path)
+  bundles/        core bundles, started at launch
+  plugins/        hot-swappable plugins: drop a jar in to install, replace to update, delete to remove
+  conf/           .cfg files loaded into Config Admin; edits apply live
+~/.bscode/        per-user data (OSGi cache)
+```
+
+### Adding a model server
+
+Open **Settings → OpenAI-compatible model provider → Add…**, or copy a file in `conf/` to
+`dev.bscode.provider.openai-<name>.cfg`. Any server that speaks the OpenAI chat completions API works:
+OpenAI, Ollama, LM Studio, vLLM, llama.cpp server, or a gateway on your network.
+
+API keys never go into `.cfg` files. Settings stores a key you type in the OS keychain
+(macOS Keychain, Windows Credential Manager, Secret Service on Linux via `secret-tool`) and writes
+only a reference (`secret:…`). You can also write `env:NAME` to read it from an environment variable.
+
+## Modules
+
+| Module | Kind | What it does |
+|---|---|---|
+| `bscode-api` | core bundle | Service interfaces: `model`, `tool`, `agent`, `ui`, `secret`. Each package is semantically versioned. |
+| `bscode-ui-kit` | core bundle | UI components (buttons, text styles, cards, badges, icons, switch, dialogs) and the theme system |
+| `bscode-core-agent` | core bundle | `AgentService`: the model → tools → model loop, approvals, cancellation |
+| `bscode-ui-shell` | core bundle | Main window; shows every `UiContribution` service in the navigation |
+| `bscode-ui-chat` | core bundle | Chat page and the tool-approval dialog |
+| `bscode-ui-settings` | core bundle | Settings page: forms generated from each bundle's Metatype; writes `conf/*.cfg` |
+| `bscode-secret-keychain` | core bundle | `SecretStore` backed by the OS keychain (registered only if one exists) |
+| `bscode-provider-openai` | plugin | `ModelProvider` for OpenAI-compatible servers (one per factory config) |
+| `bscode-tools-basic` | plugin | `ToolProvider` with `get_current_time` |
+| `bscode-launcher` | plain jar | Starts Felix, exports JavaFX packages, installs `bundles/` |
+| `bscode-dist` | assembly | Builds the runnable folder above |
+
+## Rules for bundles (hot-swap)
+
+1. Depend only on `bscode-api` (and `bscode-ui-kit` for UI), never on another plugin's code.
+2. Use DS references with `policy = DYNAMIC`. Any service can disappear at any time.
+3. On `@Deactivate`, stop everything: cancel streams, kill child processes, release UI nodes.
+   Anything left running keeps the old bundle in memory.
+4. Never block the FX thread. Never call `ModelProvider.listModels()` or `ToolProvider.invoke()` on it.
+5. Embed third-party SDKs privately in a plugin unless they are shared library bundles (e.g. Jackson).
+6. Describe settings with Metatype annotations; secrets are `PASSWORD` attributes holding a reference.
+7. Build UI from `bscode-ui-kit` components and style classes; never hard-code colors.
+
+## Themes
+
+Light, Dark, Nord, Solarized Light, High Contrast, or System (follows the OS light/dark setting),
+plus an accent color and a text size: Settings → Appearance, or the toggle at the bottom of the sidebar.
+Plugins can add themes by registering a `dev.bscode.ui.kit.theme.Theme` service.

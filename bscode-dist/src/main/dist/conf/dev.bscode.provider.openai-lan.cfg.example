@@ -1,0 +1,6 @@
+# Rename to dev.bscode.provider.openai-lan.cfg to enable: a model server on your network
+# (vLLM, LM Studio, llama.cpp server...).
+providerId=lan-server
+displayName=LAN model server
+baseUrl=http://192.168.1.50:8000/v1
+apiKey=

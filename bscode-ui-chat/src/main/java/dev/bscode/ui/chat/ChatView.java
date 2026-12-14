@@ -1,0 +1,527 @@
+package dev.bscode.ui.chat;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import dev.bscode.api.agent.AgentListener;
+import dev.bscode.api.agent.AgentRequest;
+import dev.bscode.api.agent.AgentResult;
+import dev.bscode.api.agent.AgentRun;
+import dev.bscode.api.agent.AgentService;
+import dev.bscode.api.agent.ModelRef;
+import dev.bscode.api.model.ChatMessage;
+import dev.bscode.api.model.ModelInfo;
+import dev.bscode.api.model.ModelProvider;
+import dev.bscode.api.model.Role;
+import dev.bscode.api.tool.ToolCall;
+import dev.bscode.api.tool.ToolResult;
+import dev.bscode.ui.kit.Icons;
+import dev.bscode.ui.kit.Styles;
+import dev.bscode.ui.kit.Ui;
+import javafx.animation.Animation;
+import javafx.animation.FadeTransition;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+
+/** One conversation, built from plain JavaFX nodes styled by the UI kit. FX thread only unless noted. */
+final class ChatView {
+
+    private static final int MAX_STEPS = 10;
+    private static final double COLUMN_WIDTH = 860;
+    private static final String SYSTEM_PROMPT =
+            "You are a helpful assistant running in the bscode desktop app. Use the available tools when they help.";
+    private static final List<String> SUGGESTIONS = List.of(
+            "What time is it in Tokyo?",
+            "Explain OSGi in one paragraph",
+            "Write a haiku about Java",
+            "Give me three ideas for a weekend project");
+
+    private record ModelChoice(String providerId, String providerName, String modelId) {
+        @Override
+        public String toString() {
+            return providerName + "  ·  " + modelId;
+        }
+    }
+
+    private final ChatPage page;
+    private final BorderPane root = new BorderPane();
+    private final ComboBox<ModelChoice> modelBox = new ComboBox<>();
+    private final Label status = Ui.badge("", Ui.Tone.NEUTRAL);
+    private final VBox column = new VBox(18);
+    private final ScrollPane scroll;
+    private final Node emptyState;
+    private final TextArea input = new TextArea();
+    private final Button sendButton = new Button();
+
+    private final List<ChatMessage> history = new ArrayList<>();
+    private final Map<String, VBox> toolCards = new HashMap<>();
+    private AgentRun currentRun;
+    private Label currentAssistant;
+    private Node thinking;
+    private int conversationId;
+    private volatile boolean disposed;
+    private volatile int refreshGeneration;
+
+    ChatView(ChatPage page) {
+        this.page = page;
+
+        // ---- top bar: model picker
+        modelBox.setPromptText("Select a model");
+        modelBox.setPrefWidth(340);
+        Button refresh = Ui.iconButton(Icons.REFRESH, "Reload the model list");
+        refresh.setOnAction(e -> refreshModels());
+        Button newChat = Ui.withIcon(Ui.secondary("New chat"), Icons.ADD);
+        newChat.setOnAction(e -> newChat());
+        HBox top = new HBox(8, Icons.icon(Icons.SPARKLE, 18), modelBox, refresh, status, Ui.hspacer(), newChat);
+        top.getChildren().get(0).getStyleClass().add(Styles.ICON_ACCENT);
+        top.setAlignment(Pos.CENTER_LEFT);
+        top.getStyleClass().add(Styles.TOPBAR);
+
+        // ---- messages, centered in a column of limited width
+        column.setPadding(new Insets(28, 24, 28, 24));
+        column.setMaxWidth(COLUMN_WIDTH);
+        StackPane centered = new StackPane(column);
+        StackPane.setAlignment(column, Pos.TOP_CENTER);
+        scroll = new ScrollPane(centered);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        column.heightProperty().addListener((obs, oldH, newH) -> scroll.setVvalue(1.0));
+
+        emptyState = buildEmptyState();
+        StackPane center = new StackPane(scroll, emptyState);
+
+        // ---- composer
+        input.setPromptText("Ask anything…");
+        input.setWrapText(true);
+        input.setPrefRowCount(2);
+        input.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ENTER && !e.isShiftDown()) {
+                e.consume();
+                if (currentRun == null) {
+                    send();
+                }
+            }
+        });
+        sendButton.getStyleClass().addAll(Styles.PRIMARY, Styles.ICON_BUTTON, Styles.ROUND);
+        sendButton.setMinSize(36, 36);
+        sendButton.setMaxSize(36, 36);
+        sendButton.setOnAction(e -> {
+            if (currentRun != null) {
+                currentRun.cancel();
+            } else {
+                send();
+            }
+        });
+        HBox composerBar = new HBox(8, Ui.caption("Enter to send  ·  Shift+Enter for a new line"), Ui.hspacer(),
+                sendButton);
+        composerBar.setAlignment(Pos.CENTER_LEFT);
+        composerBar.setPadding(new Insets(0, 0, 0, 8));
+        VBox composer = new VBox(4, input, composerBar);
+        composer.getStyleClass().add("bs-composer");
+        composer.setMaxWidth(COLUMN_WIDTH - 48);
+        StackPane bottom = new StackPane(composer);
+        bottom.setPadding(new Insets(4, 24, 22, 24));
+        setBusy(false);
+
+        root.setTop(top);
+        root.setCenter(center);
+        root.setBottom(bottom);
+        updateEmptyState();
+    }
+
+    BorderPane root() {
+        return root;
+    }
+
+    void dispose() {
+        disposed = true;
+        if (currentRun != null) {
+            currentRun.cancel();
+            currentRun = null;
+        }
+        stopThinking();
+    }
+
+    // ---- models -------------------------------------------------------------------------------
+
+    /** Any thread. Lists models from every provider in the background. */
+    void refreshModels() {
+        int generation = ++refreshGeneration;
+        List<ModelProvider> providers = page.providers();
+        Platform.runLater(() -> setStatus(providers.isEmpty() ? "No model providers" : "Loading models…",
+                providers.isEmpty() ? Ui.Tone.WARNING : Ui.Tone.NEUTRAL, null));
+        Thread.ofVirtual().name("bscode-chat-models").start(() -> {
+            List<ModelChoice> choices = new ArrayList<>();
+            List<String> errors = new ArrayList<>();
+            for (ModelProvider p : providers) {
+                try {
+                    for (ModelInfo m : p.listModels()) {
+                        choices.add(new ModelChoice(p.id(), p.displayName(), m.modelId()));
+                    }
+                } catch (Exception e) {
+                    errors.add(p.displayName() + ": " + e.getMessage());
+                }
+            }
+            Platform.runLater(() -> {
+                if (disposed || generation != refreshGeneration) {
+                    return;
+                }
+                ModelChoice previous = modelBox.getValue();
+                modelBox.getItems().setAll(choices);
+                if (previous != null && choices.contains(previous)) {
+                    modelBox.setValue(previous);
+                } else {
+                    modelBox.setValue(choices.isEmpty() ? null : choices.get(0));
+                }
+                if (!errors.isEmpty()) {
+                    setStatus(errors.size() == providers.size() ? "Unavailable" : choices.size() + " models  ·  "
+                            + errors.size() + " unavailable", Ui.Tone.DANGER, String.join("\n", errors));
+                } else if (providers.isEmpty()) {
+                    setStatus("No model providers", Ui.Tone.WARNING, "Add one in Settings.");
+                } else {
+                    setStatus(choices.size() + (choices.size() == 1 ? " model" : " models"), Ui.Tone.SUCCESS, null);
+                }
+            });
+        });
+    }
+
+    private void setStatus(String text, Ui.Tone tone, String details) {
+        Ui.setBadge(status, text, tone);
+        status.setTooltip(details == null ? null : new Tooltip(details));
+    }
+
+    // ---- conversation -------------------------------------------------------------------------
+
+    private void newChat() {
+        if (currentRun != null) {
+            currentRun.cancel();
+        }
+        conversationId++;
+        history.clear();
+        toolCards.clear();
+        column.getChildren().clear();
+        currentAssistant = null;
+        stopThinking();
+        updateEmptyState();
+        input.requestFocus();
+    }
+
+    private void send() {
+        String text = input.getText().strip();
+        if (text.isEmpty()) {
+            return;
+        }
+        AgentService agent = page.agent();
+        if (agent == null) {
+            addNote("The agent service is not available. Is the core agent bundle running?", true);
+            return;
+        }
+        ModelChoice model = modelBox.getValue();
+        if (model == null) {
+            addNote("Select a model first.", true);
+            return;
+        }
+
+        input.clear();
+        history.add(ChatMessage.user(text));
+        addUserMessage(text);
+        currentAssistant = null;
+        startThinking();
+
+        List<ChatMessage> conversation = new ArrayList<>();
+        conversation.add(ChatMessage.system(SYSTEM_PROMPT));
+        conversation.addAll(history);
+        setBusy(true);
+        currentRun = agent.start(new AgentRequest(new ModelRef(model.providerId(), model.modelId()), conversation,
+                MAX_STEPS), new Listener());
+    }
+
+    private void setBusy(boolean busy) {
+        sendButton.setGraphic(Icons.icon(busy ? Icons.STOP : Icons.SEND, 16));
+        sendButton.setTooltip(new Tooltip(busy ? "Stop" : "Send"));
+        modelBox.setDisable(busy);
+    }
+
+    /** Called on the agent's thread; every UI change is posted, in order, to the FX thread. */
+    private final class Listener implements AgentListener {
+
+        /** A run still finishing after "New chat" must not write into the new conversation. */
+        private final int conversation = conversationId;
+
+        @Override
+        public void onStepStarted(int step) {
+            fx(() -> currentAssistant = null);
+        }
+
+        @Override
+        public void onTextDelta(String delta) {
+            fx(() -> {
+                stopThinking();
+                if (currentAssistant == null) {
+                    currentAssistant = addAssistantMessage();
+                }
+                currentAssistant.setText(currentAssistant.getText() + delta);
+            });
+        }
+
+        @Override
+        public void onToolCallStarted(ToolCall call) {
+            fx(() -> {
+                stopThinking();
+                addToolCall(call);
+            });
+        }
+
+        @Override
+        public void onToolResult(ToolCall call, ToolResult result) {
+            fx(() -> {
+                setToolResult(call, result);
+                startThinking();
+            });
+        }
+
+        @Override
+        public void onFinished(AgentResult result) {
+            Platform.runLater(() -> {
+                if (disposed) {
+                    return;
+                }
+                if (conversation == conversationId) {
+                    stopThinking();
+                    history.addAll(consistentPrefix(result.newMessages()));
+                    switch (result.outcome()) {
+                        case FAILED -> addNote("Error: " + describe(result.error()), true);
+                        case CANCELLED -> addNote("Stopped.", false);
+                        case MAX_STEPS -> addNote("Stopped after " + MAX_STEPS + " steps.", false);
+                        case COMPLETED -> { }
+                    }
+                }
+                currentRun = null;
+                currentAssistant = null;
+                setBusy(false);
+            });
+        }
+
+        private void fx(Runnable action) {
+            Platform.runLater(() -> {
+                if (!disposed && conversation == conversationId) {
+                    action.run();
+                }
+            });
+        }
+    }
+
+    /**
+     * Drops a trailing assistant message whose tool calls did not all get a result (run stopped halfway):
+     * servers reject a conversation with unanswered tool calls.
+     */
+    private static List<ChatMessage> consistentPrefix(List<ChatMessage> added) {
+        int keep = 0;
+        int i = 0;
+        while (i < added.size()) {
+            ChatMessage m = added.get(i);
+            if (m.role() == Role.ASSISTANT && !m.toolCalls().isEmpty()) {
+                int answered = 0;
+                int j = i + 1;
+                while (j < added.size() && added.get(j).role() == Role.TOOL) {
+                    answered++;
+                    j++;
+                }
+                if (answered < m.toolCalls().size()) {
+                    break;
+                }
+                i = j;
+            } else {
+                i++;
+            }
+            keep = i;
+        }
+        return added.subList(0, keep);
+    }
+
+    // ---- nodes --------------------------------------------------------------------------------
+
+    private Node buildEmptyState() {
+        StackPane mark = new StackPane(Icons.icon(Icons.SPARKLE, 30));
+        mark.getStyleClass().add("bs-hero-mark");
+        mark.setMinSize(64, 64);
+        mark.setMaxSize(64, 64);
+        Label title = Ui.title("How can I help you today?");
+        Label caption = Ui.caption("Pick a model above, then ask a question or try one of these.");
+        FlowPane suggestions = new FlowPane(8, 8);
+        suggestions.setAlignment(Pos.CENTER);
+        suggestions.setMaxWidth(620);
+        for (String suggestion : SUGGESTIONS) {
+            Button chip = Ui.secondary(suggestion);
+            chip.getStyleClass().add("bs-suggestion");
+            chip.setOnAction(e -> {
+                input.setText(suggestion);
+                if (currentRun == null) {
+                    send();
+                }
+            });
+            suggestions.getChildren().add(chip);
+        }
+        VBox box = new VBox(14, mark, title, caption, suggestions);
+        box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(24));
+        box.setPickOnBounds(false);
+        return box;
+    }
+
+    private void updateEmptyState() {
+        boolean empty = column.getChildren().isEmpty();
+        emptyState.setVisible(empty);
+        scroll.setVisible(!empty);
+    }
+
+    private void addRow(Node row) {
+        column.getChildren().add(row);
+        updateEmptyState();
+    }
+
+    private void addUserMessage(String text) {
+        Label body = Ui.text(text);
+        copyMenu(body);
+        VBox bubble = new VBox(body);
+        bubble.getStyleClass().add("bs-bubble-user");
+        bubble.maxWidthProperty().bind(column.widthProperty().multiply(0.75));
+        HBox row = new HBox(Ui.hspacer(), bubble);
+        addRow(row);
+    }
+
+    private Label addAssistantMessage() {
+        Label body = Ui.text("");
+        copyMenu(body);
+        VBox bubble = new VBox(body);
+        bubble.getStyleClass().add("bs-bubble-assistant");
+        bubble.maxWidthProperty().bind(column.widthProperty().multiply(0.85));
+        HBox row = new HBox(10, avatar(), bubble);
+        row.setAlignment(Pos.TOP_LEFT);
+        addRow(row);
+        return body;
+    }
+
+    private void addToolCall(ToolCall call) {
+        Label name = new Label(call.name());
+        name.setStyle("-fx-font-weight: bold;");
+        Label args = new Label(truncate(call.arguments(), 160));
+        args.getStyleClass().addAll(Styles.MONO, Styles.MUTED);
+        HBox header = new HBox(8, Icons.icon(Icons.TOOL, 14), name, args);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label result = Ui.mono("Running…");
+        result.getStyleClass().add(Styles.MUTED);
+        VBox card = new VBox(6, header, result);
+        card.getStyleClass().add("bs-tool");
+        card.setMaxWidth(COLUMN_WIDTH * 0.8);
+        toolCards.put(call.id(), card);
+        HBox row = new HBox(card);
+        row.setPadding(new Insets(0, 0, 0, 42)); // aligned with assistant bubbles, past the avatar
+        addRow(row);
+    }
+
+    private void setToolResult(ToolCall call, ToolResult toolResult) {
+        VBox card = toolCards.remove(call.id());
+        if (card == null) {
+            return;
+        }
+        Label result = (Label) card.getChildren().get(1);
+        result.setText("→ " + truncate(toolResult.content(), 600));
+        result.getStyleClass().remove(Styles.MUTED);
+        if (toolResult.error()) {
+            card.getStyleClass().add("bs-tool-error");
+            result.getStyleClass().add(Styles.TEXT_DANGER);
+        }
+    }
+
+    private void addNote(String text, boolean error) {
+        Label note = Ui.caption(text);
+        if (error) {
+            note.getStyleClass().add(Styles.TEXT_DANGER);
+        }
+        HBox row = new HBox(note);
+        row.setAlignment(Pos.CENTER);
+        addRow(row);
+    }
+
+    private void startThinking() {
+        if (thinking != null) {
+            return;
+        }
+        Label dots = Ui.caption("Thinking…");
+        FadeTransition pulse = new FadeTransition(Duration.millis(700), dots);
+        pulse.setFromValue(1.0);
+        pulse.setToValue(0.35);
+        pulse.setAutoReverse(true);
+        pulse.setCycleCount(Animation.INDEFINITE);
+        pulse.play();
+        VBox bubble = new VBox(dots);
+        bubble.getStyleClass().add("bs-bubble-assistant");
+        HBox row = new HBox(10, avatar(), bubble);
+        row.setUserData(pulse);
+        thinking = row;
+        addRow(row);
+    }
+
+    private void stopThinking() {
+        if (thinking == null) {
+            return;
+        }
+        if (thinking.getUserData() instanceof FadeTransition pulse) {
+            pulse.stop();
+        }
+        column.getChildren().remove(thinking);
+        thinking = null;
+    }
+
+    private static Node avatar() {
+        StackPane avatar = new StackPane(Icons.icon(Icons.SPARKLE, 16));
+        avatar.getStyleClass().add("bs-avatar");
+        avatar.setMinSize(32, 32);
+        avatar.setMaxSize(32, 32);
+        return avatar;
+    }
+
+    private static void copyMenu(Label label) {
+        MenuItem copy = new MenuItem("Copy");
+        copy.setOnAction(e -> {
+            ClipboardContent content = new ClipboardContent();
+            content.putString(label.getText());
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+        });
+        label.setContextMenu(new ContextMenu(copy));
+    }
+
+    private static String truncate(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max) + "…";
+    }
+
+    private static String describe(Throwable t) {
+        if (t == null) {
+            return "unknown";
+        }
+        String msg = t.getMessage();
+        return msg != null && !msg.isBlank() ? msg : t.getClass().getSimpleName();
+    }
+}

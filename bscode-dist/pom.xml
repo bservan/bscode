@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>dev.bscode</groupId>
+    <artifactId>bscode-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>bscode-dist</artifactId>
+  <packaging>pom</packaging>
+  <name>bscode :: Distribution</name>
+  <description>Assembles a runnable app in target/bscode (lib, bundles, plugins, conf).</description>
+
+  <properties>
+    <app.dir>${project.build.directory}/bscode</app.dir>
+    <plugin.artifacts>bscode-provider-openai,bscode-tools-basic</plugin.artifacts>
+    <launcher.artifacts>bscode-launcher,org.apache.felix.framework</launcher.artifacts>
+  </properties>
+
+  <dependencies>
+    <!-- lib/ -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-launcher</artifactId></dependency>
+    <!-- lib/javafx/ (for the build platform; jpackage per OS later) -->
+    <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><scope>compile</scope></dependency>
+    <!-- bundles/ -->
+    <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.scr</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.util.promise</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.util.function</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.component</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.log</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.configadmin</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.metatype</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.fileinstall</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-settings</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-secret-keychain</artifactId></dependency>
+    <!-- plugins/ -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-openai</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId></dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>lib</id>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <outputDirectory>${app.dir}/lib</outputDirectory>
+              <includeArtifactIds>${launcher.artifacts}</includeArtifactIds>
+            </configuration>
+          </execution>
+          <execution>
+            <id>javafx</id>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <outputDirectory>${app.dir}/lib/javafx</outputDirectory>
+              <includeGroupIds>org.openjfx</includeGroupIds>
+            </configuration>
+          </execution>
+          <execution>
+            <id>bundles</id>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <outputDirectory>${app.dir}/bundles</outputDirectory>
+              <includeScope>runtime</includeScope>
+              <excludeGroupIds>org.openjfx</excludeGroupIds>
+              <excludeArtifactIds>${plugin.artifacts},${launcher.artifacts}</excludeArtifactIds>
+            </configuration>
+          </execution>
+          <execution>
+            <id>plugins</id>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <outputDirectory>${app.dir}/plugins</outputDirectory>
+              <includeArtifactIds>${plugin.artifacts}</includeArtifactIds>
+              <excludeTransitive>true</excludeTransitive>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>app-files</id>
+            <phase>package</phase>
+            <goals><goal>copy-resources</goal></goals>
+            <configuration>
+              <outputDirectory>${app.dir}</outputDirectory>
+              <resources><resource><directory>src/main/dist</directory></resource></resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.1.0</version>
+        <executions>
+          <execution>
+            <id>chmod</id>
+            <phase>package</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target><chmod file="${app.dir}/bscode.sh" perm="755"/></target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,0 +1,8 @@
+# Rename to dev.bscode.provider.openai-openai.cfg to enable, or add it from Settings.
+# apiKey holds a reference, never the key itself:
+#   env:OPENAI_API_KEY        read from an environment variable
+#   secret:<name>             kept in the OS keychain (Settings stores it there for you)
+providerId=openai
+displayName=OpenAI
+baseUrl=https://api.openai.com/v1
+apiKey=env:OPENAI_API_KEY
