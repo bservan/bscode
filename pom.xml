@@ -33,6 +33,8 @@
     <jackson.version>2.23.1</jackson.version>
     <jna.version>5.19.1</jna.version>
 
+    <junit.version>6.1.3</junit.version>
+
     <felix.framework.version>8.1.0</felix.framework.version>
     <felix.scr.version>2.2.18</felix.scr.version>
     <felix.configadmin.version>1.9.26</felix.configadmin.version>
@@ -42,6 +44,8 @@
 
   <dependencyManagement>
     <dependencies>
+      <dependency><groupId>org.junit</groupId><artifactId>junit-bom</artifactId><version>${junit.version}</version><type>pom</type><scope>import</scope></dependency>
+
       <!-- Our own bundles -->
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId><version>${project.version}</version></dependency>
@@ -95,6 +99,7 @@
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.metatype.annotations</artifactId></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.annotation.bundle</artifactId></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.annotation.versioning</artifactId></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
   </dependencies>
 
   <build>
@@ -104,6 +109,33 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-compiler-plugin</artifactId>
           <version>3.13.0</version>
+        </plugin>
+        <!--
+          API baselining: compares each API bundle with its last release and fails the build when an
+          exported package changed without the right @Version bump (e.g. a method added to a
+          @ProviderType interface needs a minor bump; removing one needs a major bump).
+          Skipped while no release exists yet.
+        -->
+        <plugin>
+          <groupId>biz.aQute.bnd</groupId>
+          <artifactId>bnd-baseline-maven-plugin</artifactId>
+          <version>${bnd.version}</version>
+          <configuration>
+            <failOnMissing>false</failOnMissing>
+            <includeDistributionManagement>true</includeDistributionManagement>
+            <fullReport>false</fullReport>
+          </configuration>
+          <executions>
+            <execution>
+              <id>baseline</id>
+              <goals><goal>baseline</goal></goals>
+            </execution>
+          </executions>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>3.5.4</version>
         </plugin>
         <plugin>
           <groupId>biz.aQute.bnd</groupId>
