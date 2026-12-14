@@ -1,0 +1,78 @@
+package dev.bscode.mcp.host;
+
+import java.io.File;
+import java.util.List;
+import java.util.Map;
+
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.server.McpSyncServer;
+import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
+import io.modelcontextprotocol.spec.McpSchema;
+
+/**
+ * A real MCP server (the SDK's own server side) for the end-to-end tests, run in a child JVM over stdio.
+ * Like servers started through npx or uvx, it starts a long-running child process of its own.
+ */
+public final class TestMcpServer {
+
+    private static final Map<String, Object> NO_ARGS = Map.of("type", "object", "properties", Map.of());
+    private static McpSyncServer server;
+
+    private TestMcpServer() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        Process helper = new ProcessBuilder(javaCommand(), "-cp", System.getProperty("java.class.path"),
+                Sleeper.class.getName()).start();
+        String pids = ProcessHandle.current().pid() + "," + helper.pid();
+
+        Jackson2JsonMapper json = new Jackson2JsonMapper();
+        server = McpServer.sync(new StdioServerTransportProvider(json))
+                .jsonMapper(json)
+                .jsonSchemaValidator(new AcceptingSchemaValidator(json))
+                .serverInfo("test-server", "1.2.3")
+                .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
+                .tools(
+                        tool("echo", "Repeats the text", Map.of("type", "object", "properties",
+                                Map.of("text", Map.of("type", "string"))), true,
+                                (exchange, req) -> text(String.valueOf(req.arguments().get("text")), false)),
+                        tool("fail", "Always fails", NO_ARGS, false, (exchange, req) -> text("it broke", true)),
+                        tool("pids", "Server and helper process ids", NO_ARGS, true, (exchange, req) -> text(pids, false)),
+                        tool("env", "Environment and folder", NO_ARGS, true, (exchange, req) -> text(
+                                System.getenv("MCP_TEST_TOKEN") + "|" + System.getenv("PLAIN") + "|"
+                                        + new File("").getAbsolutePath(), false)),
+                        tool("add_tool", "Adds the tool 'late'", NO_ARGS, false, (exchange, req) -> {
+                            server.addTool(tool("late", "Added later", NO_ARGS, true, (e, r) -> text("late", false)));
+                            server.notifyToolsListChanged();
+                            return text("added", false);
+                        }))
+                .build();
+        Thread.currentThread().join(); // the transport's threads serve requests until stdin closes
+    }
+
+    private static SyncToolSpecification tool(String name, String description, Map<String, Object> schema,
+            boolean readOnly, java.util.function.BiFunction<io.modelcontextprotocol.server.McpSyncServerExchange,
+                    McpSchema.CallToolRequest, McpSchema.CallToolResult> handler) {
+        McpSchema.Tool tool = McpSchema.Tool.builder(name, schema)
+                .description(description)
+                .annotations(new McpSchema.ToolAnnotations(null, readOnly, !readOnly, null, null, null))
+                .build();
+        return new SyncToolSpecification(tool, handler);
+    }
+
+    private static McpSchema.CallToolResult text(String text, boolean error) {
+        return new McpSchema.CallToolResult(List.of(new McpSchema.TextContent(text)), error, null, null);
+    }
+
+    static String javaCommand() {
+        return ProcessHandle.current().info().command().orElse("java");
+    }
+
+    /** The helper process: does nothing for ten minutes. */
+    public static final class Sleeper {
+        public static void main(String[] args) throws InterruptedException {
+            Thread.sleep(600_000);
+        }
+    }
+}
