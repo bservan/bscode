@@ -69,6 +69,10 @@ class McpServerConnectionTest {
 
     private McpServerConnection start(Map<String, Object> values) {
         McpServerConnection connection = new McpServerConnection();
+        // what DS injects in the app
+        connection.jsonMapperSupplier = new dev.bscode.mcp.json.Jackson2McpJsonMapperSupplier();
+        connection.schemaValidatorSupplier =
+                new dev.bscode.mcp.json.NonValidatingSchemaValidatorSupplier(connection.jsonMapperSupplier);
         connection.activate(config(values), bundleContext());
         started.add(connection);
         return connection;

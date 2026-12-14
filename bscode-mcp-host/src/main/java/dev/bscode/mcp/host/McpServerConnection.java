@@ -31,8 +31,6 @@ import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 import org.osgi.service.metatype.annotations.Designate;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.api.secret.SecretStore;
 import dev.bscode.api.tool.RiskLevel;
@@ -40,6 +38,8 @@ import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolProvider;
 import dev.bscode.api.tool.ToolResult;
 import dev.bscode.api.tool.ToolSpec;
+import dev.bscode.process.CommandLine;
+import dev.bscode.process.ProcessTree;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
@@ -47,6 +47,10 @@ import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTranspor
 import io.modelcontextprotocol.client.transport.ServerParameters;
 import io.modelcontextprotocol.client.transport.StdioClientTransport;
 import io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer;
+import io.modelcontextprotocol.json.McpJsonMapper;
+import io.modelcontextprotocol.json.McpJsonMapperSupplier;
+import io.modelcontextprotocol.json.TypeRef;
+import io.modelcontextprotocol.json.schema.JsonSchemaValidatorSupplier;
 import io.modelcontextprotocol.spec.McpClientTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 
@@ -68,10 +72,16 @@ public class McpServerConnection implements ToolProvider {
     private static final int STDERR_LINES = 20;
 
     private final AtomicReference<SecretStore> secretStore = new AtomicReference<>();
-    private final Jackson2JsonMapper json = new Jackson2JsonMapper();
     private final Deque<String> stderrTail = new ArrayDeque<>();
     private final Object lock = new Object();
 
+    /** JSON and schema validation for the SDK come from their own bundle (bscode-mcp-json). */
+    @Reference
+    McpJsonMapperSupplier jsonMapperSupplier;
+    @Reference
+    JsonSchemaValidatorSupplier schemaValidatorSupplier;
+
+    private McpJsonMapper json;
     private McpServerConfig config;
     private String serverName;
     private String clientVersion;
@@ -104,6 +114,7 @@ public class McpServerConnection implements ToolProvider {
     @Activate
     void activate(McpServerConfig config, BundleContext context) {
         this.config = config;
+        this.json = jsonMapperSupplier.get();
         this.serverName = ToolNames.sanitize(config.name());
         this.clientVersion = context.getBundle().getVersion().toString();
         if (!config.enabled()) {
@@ -184,7 +195,7 @@ public class McpServerConnection implements ToolProvider {
                     // the first start of an npx/uvx server may download it
                     .initializationTimeout(timeout.compareTo(Duration.ofSeconds(120)) > 0 ? timeout
                             : Duration.ofSeconds(120))
-                    .jsonSchemaValidator(new AcceptingSchemaValidator(json))
+                    .jsonSchemaValidator(schemaValidatorSupplier.get())
                     .toolsChangeConsumer(this::setTools)
                     .build();
             client = c;
@@ -211,7 +222,7 @@ public class McpServerConnection implements ToolProvider {
 
     private void rememberProcess(McpClientTransport transport) {
         if (transport instanceof StdioClientTransport stdio && serverProcess == null) {
-            serverProcess = ProcessTree.processOf(stdio).orElse(null);
+            serverProcess = SdkProcess.of(stdio).orElse(null);
         }
     }
 
@@ -261,8 +272,7 @@ public class McpServerConnection implements ToolProvider {
     }
 
     private StdioClientTransport stdioTransport() throws Exception {
-        List<String> words = CommandLine.forPlatform(CommandLine.split(config.command()),
-                System.getProperty("os.name", ""));
+        List<String> words = CommandLine.forCurrentPlatform(CommandLine.split(config.command()));
         if (words.isEmpty()) {
             throw new IllegalArgumentException("No command is set for this local server");
         }
@@ -449,8 +459,8 @@ public class McpServerConnection implements ToolProvider {
         if (c == null) {
             return ToolResult.error("MCP server " + serverName + " is not connected. " + status);
         }
-        Map<String, Object> arguments = json.objectMapper().readValue(
-                call.arguments().isBlank() ? "{}" : call.arguments(), new TypeReference<Map<String, Object>>() { });
+        Map<String, Object> arguments = json.readValue(call.arguments().isBlank() ? "{}" : call.arguments(),
+                new TypeRef<Map<String, Object>>() { });
         try {
             McpSchema.CallToolResult result = c.callTool(new McpSchema.CallToolRequest(toolName, arguments, null));
             return ToolResults.toToolResult(result, json);

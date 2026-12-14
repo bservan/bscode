@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.bscode.api.tool.ToolResult;
+import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.spec.McpSchema;
 
 /** Turns an MCP tool result into the text the model gets back. */
@@ -13,7 +14,7 @@ final class ToolResults {
     private ToolResults() {
     }
 
-    static ToolResult toToolResult(McpSchema.CallToolResult result, Jackson2JsonMapper json) {
+    static ToolResult toToolResult(McpSchema.CallToolResult result, McpJsonMapper json) {
         List<String> parts = new ArrayList<>();
         if (result.content() != null) {
             for (McpSchema.Content content : result.content()) {

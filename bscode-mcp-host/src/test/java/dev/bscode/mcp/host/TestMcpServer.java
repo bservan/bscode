@@ -4,6 +4,9 @@ import java.io.File;
 import java.util.List;
 import java.util.Map;
 
+import dev.bscode.mcp.json.Jackson2McpJsonMapperSupplier;
+import dev.bscode.mcp.json.NonValidatingSchemaValidatorSupplier;
+import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.McpSyncServer;
@@ -27,10 +30,11 @@ public final class TestMcpServer {
                 Sleeper.class.getName()).start();
         String pids = ProcessHandle.current().pid() + "," + helper.pid();
 
-        Jackson2JsonMapper json = new Jackson2JsonMapper();
+        Jackson2McpJsonMapperSupplier jsonSupplier = new Jackson2McpJsonMapperSupplier();
+        McpJsonMapper json = jsonSupplier.get();
         server = McpServer.sync(new StdioServerTransportProvider(json))
                 .jsonMapper(json)
-                .jsonSchemaValidator(new AcceptingSchemaValidator(json))
+                .jsonSchemaValidator(new NonValidatingSchemaValidatorSupplier(jsonSupplier).get())
                 .serverInfo("test-server", "1.2.3")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
                 .tools(

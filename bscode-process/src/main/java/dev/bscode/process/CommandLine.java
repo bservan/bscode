@@ -1,11 +1,11 @@
-package dev.bscode.mcp.host;
+package dev.bscode.process;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Splits a command line typed in Settings into program and arguments. */
-final class CommandLine {
+/** Turns a command line typed by the user into the program and its arguments. */
+public final class CommandLine {
 
     private CommandLine() {
     }
@@ -15,7 +15,7 @@ final class CommandLine {
      * character outside single quotes (but stays as-is before a character that needs no escape, so
      * Windows paths such as C:\tools\server.exe work).
      */
-    static List<String> split(String line) {
+    public static List<String> split(String line) {
         List<String> words = new ArrayList<>();
         StringBuilder word = new StringBuilder();
         boolean inWord = false;
@@ -64,7 +64,7 @@ final class CommandLine {
      * On Windows, npx, uvx and other launchers are .cmd/.bat scripts, which only cmd.exe can start.
      * Programs given with an .exe or a path are started directly.
      */
-    static List<String> forPlatform(List<String> words, String osName) {
+    public static List<String> forPlatform(List<String> words, String osName) {
         if (words.isEmpty() || !osName.toLowerCase(Locale.ROOT).startsWith("windows")) {
             return words;
         }
@@ -75,5 +75,10 @@ final class CommandLine {
         List<String> wrapped = new ArrayList<>(List.of("cmd.exe", "/c"));
         wrapped.addAll(words);
         return wrapped;
+    }
+
+    /** {@link #forPlatform} for the operating system this runs on. */
+    public static List<String> forCurrentPlatform(List<String> words) {
+        return forPlatform(words, System.getProperty("os.name", ""));
     }
 }

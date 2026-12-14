@@ -14,43 +14,17 @@
 
   <dependencies>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
-    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
-
-    <!--
-      Embedded in this bundle (Bundle-ClassPath), not deployed as shared bundles: the SDK and SLF4J
-      find their parts with java.util.ServiceLoader, which needs one class space (no SPI Fly), and a
-      new plugin version can bring a new SDK version.
-    -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId></dependency>
     <dependency><groupId>io.modelcontextprotocol.sdk</groupId><artifactId>mcp-core</artifactId></dependency>
-    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-jdk14</artifactId></dependency>
+
+    <!-- Tests run the SDK outside OSGi: JSON and SLF4J come from our bundles on the class path. -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging</artifactId><scope>test</scope></dependency>
   </dependencies>
 
   <build>
     <plugins>
-      <plugin>
-        <groupId>biz.aQute.bnd</groupId>
-        <artifactId>bnd-maven-plugin</artifactId>
-        <configuration>
-          <bnd><![CDATA[
-Bundle-SymbolicName: ${project.artifactId}
--noextraheaders: true
--snapshot: SNAPSHOT
--includeresource: \
-  lib/mcp-core.jar=mcp-core-*.jar;lib:=true,\
-  lib/reactor-core.jar=reactor-core-*.jar;lib:=true,\
-  lib/reactive-streams.jar=reactive-streams-*.jar;lib:=true,\
-  lib/slf4j-api.jar=slf4j-api-*.jar;lib:=true,\
-  lib/slf4j-jdk14.jar=slf4j-jdk14-*.jar;lib:=true
-# Our own code and Jackson come from outside; whatever the embedded libraries reference for
-# optional features (servlet server, Micrometer, BlockHound, Kotlin...) may be missing.
-Import-Package: \
-  dev.bscode.*,\
-  com.fasterxml.jackson.*,\
-  org.osgi.*,\
-  *;resolution:=optional
-]]></bnd>
-        </configuration>
-      </plugin>
+      <plugin><groupId>biz.aQute.bnd</groupId><artifactId>bnd-maven-plugin</artifactId></plugin>
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId></plugin>
     </plugins>
   </build>

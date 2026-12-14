@@ -29,12 +29,17 @@
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.util.promise</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.util.function</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.component</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
-    <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.log</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <!-- OSGi Log Service (Felix SCR writes to it); also exports its API. bscode-logging reads it. -->
+    <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.log</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.configadmin</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.metatype</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.fileinstall</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId></dependency>
+    <!-- MCP SDK with Reactor and JSpecify as bundles. slf4j-api is left out: bscode-logging exports it. -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><exclusions><exclusion><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId></dependency>
