@@ -8,9 +8,12 @@ Java 21 · OSGi (Apache Felix) · Declarative Services · JavaFX · Maven + bnd
 ## Build and run
 
 ```sh
-mvn clean package
+mvn clean verify                           # build, unit tests, API baselining
 bscode-dist/target/bscode/bscode.sh        # Windows: bscode.cmd
 ```
+
+`verify` also runs API baselining: once a release exists, the build fails when an API package
+changes without the right `@Version` bump (the report is in `<module>/target/baseline/`).
 
 By default it talks to Ollama on `http://localhost:11434/v1`. To use other servers, see `conf/` below.
 

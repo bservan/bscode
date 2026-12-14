@@ -23,6 +23,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - API packages are versioned with `@Version` in `package-info.java`. Interfaces that plugins
   implement are `@ConsumerType`; interfaces only core implements are `@ProviderType`.
   Changing `bscode-api` restarts everything, so keep it small and stable.
+  `bnd-baseline-maven-plugin` (on `bscode-api` and `bscode-ui-kit`, `mvn verify`) enforces the versions
+  against the last release: a method added to a `@ProviderType` interface needs a minor bump, to a
+  `@ConsumerType` interface a major bump. It skips with a warning until the first release exists.
 - DS references to plugin services use `policy = DYNAMIC` (usually `GREEDY`). Any service can vanish mid-call.
 - `@Deactivate` must stop everything the bundle started (streams, threads, child processes, FX nodes);
   anything left running keeps the old class loader alive.
@@ -87,7 +90,19 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 
 ## Testing
 
-- No unit tests yet. For manual end-to-end tests, run `python3 dev/fake-openai-server.py 18080 /tmp/requests.log`
+- Unit tests: JUnit 6, `mvn verify`. Fast, no UI, no network beyond 127.0.0.1, no keychain:
+  - `bscode-core-agent`: the agent loop with scripted fake providers/tools (`Fakes`): tool calls,
+    approvals, max steps, cancel, provider or tools removed mid-run (hot-swap).
+  - `bscode-provider-openai`: the provider against a JDK `HttpServer` playing an OpenAI server (SSE
+    parsing, request JSON, API key header, errors, cancel). The Metatype config is a `Proxy` that falls
+    back to the declared defaults.
+  - `bscode-ui-settings`: `ConfFiles` output is read back with FileInstall's own parser
+    (`TypedProperties`, test dependency on the FileInstall jar).
+  - `bscode-ui-kit`: themes, stylesheet rules (no `#hex` colors in `base.css`, every `-bs-*` color it
+    uses is defined), WCAG contrast of every built-in theme and accent.
+  - Not unit-tested: JavaFX views, keychain backends, the launcher; test those by hand as below.
+- A test that passed on its first run proves little: break the code on purpose once and see it fail.
+- For manual end-to-end tests, run `python3 dev/fake-openai-server.py 18080 /tmp/requests.log`
   and add `conf/dev.bscode.provider.openai-fake.cfg` (in the built app) with
   `providerId=fake`, `displayName=Fake server`, `baseUrl=http://127.0.0.1:18080/v1`.
   The fake server always asks for `get_current_time`, then answers with the tool result,
@@ -105,4 +120,4 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 4. Conversation storage (SQLite).
 5. Markdown and code blocks rendered as JavaFX nodes; selectable message text.
 6. Plugin manager page + remote repository with signed bundles.
-7. Unit tests; jpackage installers for each OS (JavaFX jars currently match the build OS only).
+7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).
