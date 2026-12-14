@@ -44,6 +44,8 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 |---|---|---|
 | `bscode-api` | core bundle | Service interfaces: `model`, `tool`, `agent`, `ui`, `secret`. Each package is semantically versioned. |
 | `bscode-ui-kit` | core bundle | UI components (buttons, text styles, cards, badges, icons, switch, dialogs) and the theme system |
+| `bscode-i18n` | library bundle | `Messages` (each bundle's texts from `OSGI-INF/l10n/bundle*.properties`) and the language setting |
+| `<bundle>-i18n` | fragments | Turkish, German, French and Spanish texts of their host bundle, attached to it at run time |
 | `bscode-logging` | library bundle | One log for everything: SLF4J (it exports `org.slf4j`), `java.util.logging`, `System.Logger` and the OSGi Log Service, to the console and `<data>/logs/bscode.log` |
 | `bscode-audit-api` | library bundle | `AuditLog` service and `AuditEvent`: how bundles report security-relevant actions |
 | `bscode-audit` | core bundle | Writes the audit log (`<data>/audit/audit-<date>.jsonl`, hash-chained); records settings and plugin changes itself |

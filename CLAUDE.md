@@ -41,6 +41,19 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   `bscode-audit-api`.
 - **Logging:** use `System.Logger` (or SLF4J); `bscode-logging` routes everything (JUL, SLF4J, OSGi Log
   Service) to the console and `<bscode.data>/logs/bscode.log`; levels in `conf/dev.bscode.logging.cfg`.
+- **Translations (i18n).** Every text a person reads (UI, Settings forms, INFO/WARN/ERROR logs, errors
+  shown in the UI) comes from the bundle's `OSGI-INF/l10n/bundle.properties` (English) through
+  `private static final Messages MSG = Messages.of(X.class)` and `MSG.get("key", args)` (bscode-i18n).
+  Metatype annotations use `localization = I18n.LOCALIZATION` and `"%key"`. Each such bundle has a
+  `<bundle>-i18n` **fragment** (`Fragment-Host`) holding only `bundle_{tr,de,fr,es}.properties`; it is
+  deployed next to its host (`bundles/` or `plugins/`). Not translated: text sent to the model (tool
+  descriptions and results, system prompt), DEBUG logs, programmer errors, audit details. Patterns are
+  `MessageFormat`: write an apostrophe as `''` or `’`; use `{0,choice,…}` for plurals. Tests: each bundle
+  runs `TranslationCheck.checkBundle()` (keys used = keys defined), each fragment
+  `TranslationCheck.checkFragment(host)` (same keys and placeholders in every language); both come from
+  the bscode-i18n test-jar. A key chosen at run time (`"prefix." + id`) is passed as a dynamic prefix;
+  don't put a ternary inside `MSG.get(...)`. New fragment module: copy one (pom + test) and add it to
+  the root POM, its dependencyManagement and `bscode-dist`.
 - **Auditing:** security-relevant actions are reported to the bundle-scoped `AuditLog` service
   (`bscode-audit-api`) through an OPTIONAL DYNAMIC reference; reporting must never throw or block the FX
   thread. Never put secret values, prompts or answers in audit details. `bscode-audit` records
@@ -91,6 +104,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - FileInstall: the main watcher reads `conf/`; `conf/org.apache.felix.fileinstall-plugins.cfg` adds
   the `plugins/` watcher. `${bscode.home}` is interpolated in .cfg files. Factory configs are
   named `<pid>-<name>.cfg`, so a factory PID must not contain `-`.
+- **Start levels** (launcher): 1 = ConfigAdmin, FileInstall, Felix Log (`conf/` is loaded first);
+  2 = bscode-i18n (its activator reads the language from ConfigAdmin once); 3 = everything else,
+  including plugins (`felix.fileinstall.start.level=3`). The language therefore applies after a restart.
+  JavaFX's own built-in texts (e.g. a text field's context menu) follow the OS language; bscode doesn't
+  change the JVM default locale (Turkish `toLowerCase()` would break code).
 - The OSGi cache (`~/.bscode/osgi-cache`) is cleaned on every launch; `conf/` and `plugins/` are the
   source of truth.
 - Killing the app with SIGTERM while the mouse is over the window can print JavaFX

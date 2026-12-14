@@ -45,6 +45,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   removed or reordered lines are detected at start-up. Kept 90 days by default (Settings → Audit log).
 - Reusable library bundles split out of the MCP host: `bscode-process` (command lines, stopping process
   trees) and `bscode-mcp-json` (JSON for the MCP SDK).
+- Languages: English, Turkish, German, French and Spanish, for the UI, the Settings forms and the logs
+  (Settings → Language, or the system language; takes effect after a restart). Each bundle's
+  translations are in its own `<bundle>-i18n` fragment, which can be added, updated or removed while
+  the app runs. Text sent to the model stays in English.
 - Unit tests (JUnit 6) for the API, the agent loop, the OpenAI-compatible provider, settings files,
   themes, the MCP host, logging, the audit log and the keychain service.
 - API baselining in the build: once a release exists, changing an API without the matching version
@@ -52,5 +56,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Settings could be applied after the bundles that read them had already started (configuration and
+  bundles started in file-name order). The launcher now starts configuration first.
 - Button text on the green, teal and orange accent colors was hard to read (white text below 3:1
   contrast). It is now dark on those accents.
