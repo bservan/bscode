@@ -16,6 +16,7 @@ import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
+import org.osgi.framework.startlevel.BundleStartLevel;
 import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.launch.Framework;
 import org.osgi.framework.launch.FrameworkFactory;
@@ -53,6 +54,9 @@ public final class Main {
         config.put("felix.fileinstall.noInitialDelay", "true");
         config.put("felix.fileinstall.log.level", "2");
         config.put("ds.loglevel", "warn");
+        // Start levels: configuration first, then the language, then everything else (see startLevel()).
+        config.put(Constants.FRAMEWORK_BEGINNING_STARTLEVEL, String.valueOf(LEVEL_DEFAULT));
+        config.put("felix.startlevel.bundle", String.valueOf(LEVEL_DEFAULT)); // bundles installed later
 
         FrameworkFactory factory = ServiceLoader.load(FrameworkFactory.class).findFirst()
                 .orElseThrow(() -> new IllegalStateException("No OSGi framework on the class path"));
@@ -107,6 +111,20 @@ public final class Main {
         return String.join(",", packages);
     }
 
+    /** ConfigAdmin and FileInstall: {@code conf/} is loaded before any bundle that reads it starts. */
+    static final int LEVEL_CONFIG = 1;
+    /** bscode-i18n reads the language once, before any other bundle shows or logs text. */
+    static final int LEVEL_LANGUAGE = 2;
+    static final int LEVEL_DEFAULT = 3;
+
+    static int startLevel(String symbolicName) {
+        return switch (symbolicName == null ? "" : symbolicName) {
+            case "org.apache.felix.configadmin", "org.apache.felix.fileinstall", "org.apache.felix.log" -> LEVEL_CONFIG;
+            case "bscode-i18n" -> LEVEL_LANGUAGE;
+            default -> LEVEL_DEFAULT;
+        };
+    }
+
     private static void installAndStart(BundleContext context, Path dir) throws IOException, BundleException {
         if (!Files.isDirectory(dir)) {
             throw new IOException("Bundle directory not found: " + dir);
@@ -118,6 +136,7 @@ public final class Main {
             }
         }
         for (Bundle bundle : installed) {
+            bundle.adapt(BundleStartLevel.class).setStartLevel(startLevel(bundle.getSymbolicName()));
             if (bundle.getHeaders().get(Constants.FRAGMENT_HOST) == null) {
                 try {
                     bundle.start();
