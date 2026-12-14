@@ -1,0 +1,461 @@
+package dev.bscode.mcp.host;
+
+import java.io.File;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
+import java.net.URI;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.osgi.framework.BundleContext;
+import org.osgi.service.component.annotations.Activate;
+import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.ConfigurationPolicy;
+import org.osgi.service.component.annotations.Deactivate;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.component.annotations.ReferenceCardinality;
+import org.osgi.service.component.annotations.ReferencePolicy;
+import org.osgi.service.component.annotations.ReferencePolicyOption;
+import org.osgi.service.metatype.annotations.Designate;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+
+import dev.bscode.api.secret.SecretRefs;
+import dev.bscode.api.secret.SecretStore;
+import dev.bscode.api.tool.RiskLevel;
+import dev.bscode.api.tool.ToolCall;
+import dev.bscode.api.tool.ToolProvider;
+import dev.bscode.api.tool.ToolResult;
+import dev.bscode.api.tool.ToolSpec;
+import io.modelcontextprotocol.client.McpClient;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
+import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
+import io.modelcontextprotocol.client.transport.ServerParameters;
+import io.modelcontextprotocol.client.transport.StdioClientTransport;
+import io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer;
+import io.modelcontextprotocol.spec.McpClientTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+
+/**
+ * One configured MCP server, offered to the agent as a {@link ToolProvider}.
+ * <p>
+ * Connecting happens in the background: until it succeeds the provider has no tools, and the agent
+ * simply doesn't see any. Stopping the bundle (or changing or deleting the configuration) closes the
+ * connection and stops the server process with everything it started.
+ */
+@Component(configurationPid = McpServerConfig.PID, configurationPolicy = ConfigurationPolicy.REQUIRE,
+        service = ToolProvider.class)
+@Designate(ocd = McpServerConfig.class, factory = true)
+public class McpServerConnection implements ToolProvider {
+
+    private static final Logger LOG = System.getLogger(McpServerConnection.class.getName());
+    private static final Duration STOP_GRACE = Duration.ofSeconds(3);
+    private static final int MAX_TOOL_PAGES = 100;
+    private static final int STDERR_LINES = 20;
+
+    private final AtomicReference<SecretStore> secretStore = new AtomicReference<>();
+    private final Jackson2JsonMapper json = new Jackson2JsonMapper();
+    private final Deque<String> stderrTail = new ArrayDeque<>();
+    private final Object lock = new Object();
+
+    private McpServerConfig config;
+    private String serverName;
+    private String clientVersion;
+
+    /** What the agent sees, and how to find the server's own tool name. Replaced as a whole. */
+    private record Catalog(List<ToolSpec> specs, Map<String, String> serverNames) {
+        static final Catalog EMPTY = new Catalog(List.of(), Map.of());
+    }
+
+    private volatile Catalog catalog = Catalog.EMPTY;
+    private volatile String status = "Not connected yet";
+    private volatile McpSyncClient client;
+    private volatile ProcessHandle serverProcess;
+
+    private Thread connector; // guarded by lock
+    private boolean closed;   // guarded by lock
+
+    // ---- lifecycle ------------------------------------------------------------------------------
+
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
+            policyOption = ReferencePolicyOption.GREEDY)
+    void setSecretStore(SecretStore store) {
+        secretStore.set(store);
+    }
+
+    void unsetSecretStore(SecretStore store) {
+        secretStore.compareAndSet(store, null);
+    }
+
+    @Activate
+    void activate(McpServerConfig config, BundleContext context) {
+        this.config = config;
+        this.serverName = ToolNames.sanitize(config.name());
+        this.clientVersion = context.getBundle().getVersion().toString();
+        if (!config.enabled()) {
+            status = "Disabled in Settings";
+            return;
+        }
+        synchronized (lock) {
+            connector = Thread.ofVirtual().name("bscode-mcp-" + serverName).start(this::connect);
+        }
+    }
+
+    @Deactivate
+    void deactivate() {
+        Thread running;
+        synchronized (lock) {
+            closed = true;
+            running = connector;
+        }
+        catalog = Catalog.EMPTY;
+        if (running != null && running.isAlive()) {
+            // Still connecting: closing the client makes initialize() fail, so the thread ends.
+            closeClient(client, Duration.ZERO);
+            try {
+                running.join(STOP_GRACE.multipliedBy(3).toMillis());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        shutDown();
+    }
+
+    /** Closes the connection, then stops the server process tree (listed before the launcher exits). */
+    private void shutDown() {
+        McpSyncClient c = client;
+        client = null;
+        ProcessHandle root = serverProcess;
+        serverProcess = null;
+        ProcessTree tree = root != null ? ProcessTree.of(root) : ProcessTree.empty();
+        closeClient(c, STOP_GRACE);
+        tree.stop(STOP_GRACE);
+    }
+
+    private static void closeClient(McpSyncClient c, Duration wait) {
+        if (c == null) {
+            return;
+        }
+        // closeGracefully() can block for 10 s on a server that doesn't answer; don't wait that long.
+        CompletableFuture<Void> closing = CompletableFuture.runAsync(() -> {
+            try {
+                c.closeGracefully();
+            } catch (RuntimeException e) {
+                LOG.log(Level.DEBUG, "MCP client did not close cleanly", e);
+            }
+        }, task -> Thread.ofVirtual().start(task));
+        try {
+            closing.get(Math.max(1, wait.toMillis()), TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            c.close();
+        }
+    }
+
+    private boolean isClosed() {
+        synchronized (lock) {
+            return closed;
+        }
+    }
+
+    // ---- connecting ---------------------------------------------------------------------------
+
+    private void connect() {
+        McpClientTransport transport = null;
+        try {
+            transport = createTransport();
+            Duration timeout = Duration.ofSeconds(Math.max(1, config.timeoutSeconds()));
+            McpSyncClient c = McpClient.sync(transport)
+                    .clientInfo(new McpSchema.Implementation("bscode", clientVersion))
+                    .requestTimeout(timeout)
+                    // the first start of an npx/uvx server may download it
+                    .initializationTimeout(timeout.compareTo(Duration.ofSeconds(120)) > 0 ? timeout
+                            : Duration.ofSeconds(120))
+                    .jsonSchemaValidator(new AcceptingSchemaValidator(json))
+                    .toolsChangeConsumer(this::setTools)
+                    .build();
+            client = c;
+            if (isClosed()) {
+                return; // deactivate() closes it
+            }
+            status = "Connecting";
+            McpSchema.InitializeResult init = c.initialize();
+            rememberProcess(transport);
+            setTools(listAllTools(c));
+            McpSchema.Implementation info = init.serverInfo();
+            status = "Connected to " + (info != null ? info.name() + " " + info.version() : "server");
+            LOG.log(Level.INFO, "MCP server {0}: {1}, {2} tools", serverName, status, catalog.specs().size());
+        } catch (Exception e) {
+            rememberProcess(transport);
+            if (isClosed()) {
+                return;
+            }
+            status = "Could not connect: " + message(e) + stderrSummary();
+            LOG.log(Level.WARNING, "MCP server " + serverName + ": " + status, e);
+            shutDown(); // don't leave a half-started server running
+        }
+    }
+
+    private void rememberProcess(McpClientTransport transport) {
+        if (transport instanceof StdioClientTransport stdio && serverProcess == null) {
+            serverProcess = ProcessTree.processOf(stdio).orElse(null);
+        }
+    }
+
+    private static List<McpSchema.Tool> listAllTools(McpSyncClient c) {
+        List<McpSchema.Tool> all = new ArrayList<>();
+        String cursor = null;
+        for (int page = 0; page < MAX_TOOL_PAGES; page++) {
+            McpSchema.ListToolsResult result = cursor == null ? c.listTools() : c.listTools(cursor);
+            if (result.tools() != null) {
+                all.addAll(result.tools());
+            }
+            cursor = result.nextCursor();
+            if (cursor == null || cursor.isEmpty()) {
+                break;
+            }
+        }
+        return all;
+    }
+
+    McpClientTransport createTransport() throws Exception {
+        String transport = config.transport().strip().toLowerCase(Locale.ROOT);
+        return switch (transport) {
+            case McpServerConfig.TRANSPORT_STDIO -> stdioTransport();
+            case McpServerConfig.TRANSPORT_HTTP -> {
+                String url = requireUrl();
+                yield HttpClientStreamableHttpTransport.builder(url)
+                        .endpoint(url)
+                        .jsonMapper(json)
+                        .customizeClient(b -> b.connectTimeout(Duration.ofSeconds(15)))
+                        .httpRequestCustomizer(tokenHeader())
+                        .build();
+            }
+            case McpServerConfig.TRANSPORT_SSE -> {
+                URI uri = URI.create(requireUrl());
+                String base = uri.getScheme() + "://" + uri.getRawAuthority();
+                String path = (uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/sse" : uri.getRawPath())
+                        + (uri.getRawQuery() != null ? "?" + uri.getRawQuery() : "");
+                yield HttpClientSseClientTransport.builder(base)
+                        .sseEndpoint(path)
+                        .jsonMapper(json)
+                        .customizeClient(b -> b.connectTimeout(Duration.ofSeconds(15)))
+                        .httpRequestCustomizer(tokenHeader())
+                        .build();
+            }
+            default -> throw new IllegalArgumentException("Unknown connection type: " + config.transport());
+        };
+    }
+
+    private StdioClientTransport stdioTransport() throws Exception {
+        List<String> words = CommandLine.forPlatform(CommandLine.split(config.command()),
+                System.getProperty("os.name", ""));
+        if (words.isEmpty()) {
+            throw new IllegalArgumentException("No command is set for this local server");
+        }
+        Map<String, String> env = parseEnv(config.env());
+        Optional<String> token = token();
+        if (token.isPresent()) {
+            if (config.tokenEnvVar().isBlank()) {
+                LOG.log(Level.WARNING, "MCP server {0}: an access token is set, but no token variable; "
+                        + "the token is not passed to the program", serverName);
+            } else {
+                env.put(config.tokenEnvVar().strip(), token.get());
+            }
+        }
+        ServerParameters params = ServerParameters.builder(words.get(0))
+                .args(words.subList(1, words.size()))
+                .env(env)
+                .build();
+        File dir = config.workingDirectory().isBlank() ? null : new File(config.workingDirectory().strip());
+        StdioClientTransport transport = new StdioClientTransport(params, json) {
+            @Override
+            protected ProcessBuilder getProcessBuilder() {
+                ProcessBuilder builder = new ProcessBuilder();
+                if (dir != null) {
+                    builder.directory(dir);
+                }
+                return builder;
+            }
+        };
+        transport.setStdErrorHandler(this::onStderr);
+        return transport;
+    }
+
+    static Map<String, String> parseEnv(String[] entries) {
+        Map<String, String> env = new LinkedHashMap<>();
+        if (entries == null) {
+            return env;
+        }
+        for (String entry : entries) {
+            if (entry == null || entry.isBlank()) {
+                continue;
+            }
+            int eq = entry.indexOf('=');
+            if (eq <= 0) {
+                throw new IllegalArgumentException("Environment entry must be NAME=value: " + entry);
+            }
+            env.put(entry.substring(0, eq).strip(), entry.substring(eq + 1));
+        }
+        return env;
+    }
+
+    private String requireUrl() {
+        String url = config.url().strip();
+        if (url.isEmpty()) {
+            throw new IllegalArgumentException("No URL is set for this remote server");
+        }
+        URI uri = URI.create(url);
+        if (!"http".equalsIgnoreCase(uri.getScheme()) && !"https".equalsIgnoreCase(uri.getScheme())) {
+            throw new IllegalArgumentException("The URL must start with http:// or https://");
+        }
+        return url;
+    }
+
+    /** May block on the keychain: only called from the connector thread. */
+    private Optional<String> token() throws Exception {
+        try {
+            return SecretRefs.resolve(config.token(), secretStore.get()).map(String::strip);
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot read the access token: " + e.getMessage(), e);
+        }
+    }
+
+    private McpSyncHttpClientRequestCustomizer tokenHeader() throws Exception {
+        Optional<String> token = token();
+        if (token.isEmpty()) {
+            return (builder, method, endpoint, body, context) -> { };
+        }
+        String header = config.tokenHeader().isBlank() ? "Authorization" : config.tokenHeader().strip();
+        String value = headerValue(header, token.get());
+        return (builder, method, endpoint, body, context) -> builder.setHeader(header, value);
+    }
+
+    static String headerValue(String header, String token) {
+        boolean authorization = header.equalsIgnoreCase("Authorization");
+        boolean hasScheme = token.regionMatches(true, 0, "Bearer ", 0, 7)
+                || token.regionMatches(true, 0, "Basic ", 0, 6);
+        return authorization && !hasScheme ? "Bearer " + token : token;
+    }
+
+    private void onStderr(String line) {
+        LOG.log(Level.DEBUG, "MCP server {0} stderr: {1}", serverName, line);
+        synchronized (stderrTail) {
+            stderrTail.addLast(line);
+            while (stderrTail.size() > STDERR_LINES) {
+                stderrTail.removeFirst();
+            }
+        }
+    }
+
+    private String stderrSummary() {
+        synchronized (stderrTail) {
+            return stderrTail.isEmpty() ? "" : "\nServer output:\n" + String.join("\n", stderrTail);
+        }
+    }
+
+    private static String message(Throwable e) {
+        Throwable t = e;
+        while (t.getCause() != null && (t.getMessage() == null || t.getMessage().isBlank())) {
+            t = t.getCause();
+        }
+        return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+    }
+
+    // ---- tools ----------------------------------------------------------------------------------
+
+    void setTools(List<McpSchema.Tool> tools) {
+        if (isClosed()) {
+            return;
+        }
+        List<ToolSpec> specs = new ArrayList<>();
+        Map<String, String> serverNames = new HashMap<>();
+        Set<String> taken = new HashSet<>();
+        for (McpSchema.Tool tool : tools) {
+            String name = ToolNames.exposedName(serverName, tool.name(), taken);
+            taken.add(name);
+            serverNames.put(name, tool.name());
+            specs.add(new ToolSpec(name, description(tool), schema(tool), risk(tool)));
+        }
+        catalog = new Catalog(List.copyOf(specs), Map.copyOf(serverNames));
+    }
+
+    private String description(McpSchema.Tool tool) {
+        String text = tool.description() != null && !tool.description().isBlank() ? tool.description()
+                : tool.title() != null ? tool.title() : tool.name();
+        return text + " (MCP server: " + serverName + ")";
+    }
+
+    private String schema(McpSchema.Tool tool) {
+        if (tool.inputSchema() == null) {
+            return null; // ToolSpec's default: an object without properties
+        }
+        try {
+            return json.writeValueAsString(tool.inputSchema());
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Tool annotations are hints from the server. A read-only hint skips approval only when the user
+     * chose to trust it; destructiveHint defaults to true in the MCP specification.
+     */
+    RiskLevel risk(McpSchema.Tool tool) {
+        McpSchema.ToolAnnotations a = tool.annotations();
+        boolean readOnly = a != null && Boolean.TRUE.equals(a.readOnlyHint());
+        boolean destructive = a == null || a.destructiveHint() == null || a.destructiveHint();
+        if (readOnly && McpServerConfig.APPROVAL_READ_ONLY_HINT.equals(config.approval().strip())) {
+            return RiskLevel.READ_ONLY;
+        }
+        return readOnly || !destructive ? RiskLevel.WRITE : RiskLevel.DANGEROUS;
+    }
+
+    @Override
+    public String id() {
+        return "mcp:" + serverName;
+    }
+
+    @Override
+    public List<ToolSpec> tools() {
+        return catalog.specs();
+    }
+
+    /** Why there are no tools, for logs and error messages. */
+    String status() {
+        return status;
+    }
+
+    @Override
+    public ToolResult invoke(ToolCall call) throws Exception {
+        String toolName = catalog.serverNames().get(call.name());
+        if (toolName == null) {
+            return ToolResult.error("Unknown tool: " + call.name());
+        }
+        McpSyncClient c = client;
+        if (c == null) {
+            return ToolResult.error("MCP server " + serverName + " is not connected. " + status);
+        }
+        Map<String, Object> arguments = json.objectMapper().readValue(
+                call.arguments().isBlank() ? "{}" : call.arguments(), new TypeReference<Map<String, Object>>() { });
+        try {
+            McpSchema.CallToolResult result = c.callTool(new McpSchema.CallToolRequest(toolName, arguments, null));
+            return ToolResults.toToolResult(result, json);
+        } catch (RuntimeException e) {
+            return ToolResult.error("MCP server " + serverName + ": " + message(e) + stderrSummary());
+        }
+    }
+}
