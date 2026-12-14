@@ -44,6 +44,11 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 |---|---|---|
 | `bscode-api` | core bundle | Service interfaces: `model`, `tool`, `agent`, `ui`, `secret`. Each package is semantically versioned. |
 | `bscode-ui-kit` | core bundle | UI components (buttons, text styles, cards, badges, icons, switch, dialogs) and the theme system |
+| `bscode-logging` | library bundle | One log for everything: SLF4J (it exports `org.slf4j`), `java.util.logging`, `System.Logger` and the OSGi Log Service, to the console and `<data>/logs/bscode.log` |
+| `bscode-audit-api` | library bundle | `AuditLog` service and `AuditEvent`: how bundles report security-relevant actions |
+| `bscode-audit` | core bundle | Writes the audit log (`<data>/audit/audit-<date>.jsonl`, hash-chained); records settings and plugin changes itself |
+| `bscode-process` | library bundle | Command-line splitting, stopping a whole process tree |
+| `bscode-mcp-json` | library bundle | JSON mapper and schema validator services for the MCP Java SDK |
 | `bscode-mcp-host` | plugin | Connects to MCP servers (local programs over stdio, remote servers over HTTP) and offers their tools to the agent |
 | `bscode-core-agent` | core bundle | `AgentService`: the model → tools → model loop, approvals, cancellation |
 | `bscode-ui-shell` | core bundle | Main window; shows every `UiContribution` service in the navigation |

@@ -32,10 +32,20 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - Never block the FX thread; `listModels()`, `chat()`, `ToolProvider.invoke()` run off it.
   Use `dev.bscode.ui.kit.Fx`: `startToolkit()` (idempotent), `run(...)`, and `runAndWait(...)` in
   `@Deactivate` (runs directly when already on the FX thread, e.g. a bundle stopped from the UI).
-- **Third-party libraries a plugin alone needs are embedded in it** (bnd `-includeresource …;lib:=true`,
-  i.e. `Bundle-ClassPath`), not deployed to `bundles/`: e.g. `bscode-mcp-host` embeds the MCP SDK,
-  Reactor and SLF4J. Exclude them (`<exclusions>*`) on the plugin's dependency in `bscode-dist`.
-  Libraries shared by many bundles (Jackson) stay in `bundles/`.
+- **Reusable, single-responsibility bundles.** Infrastructure (JSON binding, logging, process handling,
+  third-party SDKs) lives in its own bundle and is reached through services; a feature bundle does not
+  embed libraries or `new` up infrastructure. Third-party libraries that are OSGi bundles (MCP SDK,
+  Reactor, Jackson) are deployed to `bundles/` as they are. Prefer a library's own OSGi service
+  mechanism over bypassing it (the MCP SDK's `McpJsonMapperSupplier` / `JsonSchemaValidatorSupplier`
+  come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
+  `bscode-audit-api`.
+- **Logging:** use `System.Logger` (or SLF4J); `bscode-logging` routes everything (JUL, SLF4J, OSGi Log
+  Service) to the console and `<bscode.data>/logs/bscode.log`; levels in `conf/dev.bscode.logging.cfg`.
+- **Auditing:** security-relevant actions are reported to the bundle-scoped `AuditLog` service
+  (`bscode-audit-api`) through an OPTIONAL DYNAMIC reference; reporting must never throw or block the FX
+  thread. Never put secret values, prompts or answers in audit details. `bscode-audit` records
+  settings and plugin changes itself (ConfigurationListener/BundleListener), so other bundles needn't.
+  Files: `<bscode.data>/audit/audit-<UTC date>.jsonl`, each line hash-chained to the one before.
 - Avoid DS reference cycles: a component must not both consume `AgentService` and provide a service
   `AgentService` consumes. (`ApprovalDialog` is separate from `ChatPage` for this reason.)
 - Tools that are not `READ_ONLY` need user approval via `ApprovalHandler`; with no handler they are denied.
@@ -65,8 +75,10 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - `Platform.startup` may run only once per JVM; `Fx.startToolkit()` catches `IllegalStateException`
   so bundles survive their own restart. `Platform.setImplicitExit(false)`; the launcher calls `System.exit`
   after the framework stops.
-- Felix SCR 2.2.x and Metatype don't include their APIs: `org.osgi.service.component` and
-  `org.osgi.service.log` must be deployed as bundles (they're in `bscode-dist`).
+- Felix SCR 2.2.x and Metatype don't include their APIs: `org.osgi.service.component` must be
+  deployed as a bundle; `org.osgi.service.log` comes from Felix Log (`org.apache.felix.log`), which
+  also implements the Log Service that SCR writes to. `bscode-logging` reads it via `LogReaderService`;
+  OSGi's framework/bundle/service events arrive as loggers named `Events.*` (WARN by default).
 - Felix bundles in `bscode-dist` use `<exclusions>*</exclusions>`, otherwise non-bundle jars
   (kxml2, xmlpull…) end up in `bundles/`. The Felix framework's `animal-sniffer-annotations`
   dependency is excluded in the parent POM for the same reason.
@@ -91,15 +103,18 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   because the theme list changes with plugins. Felix Metatype merges it into the bundle's information.
 - MCP Java SDK (2.2.x): use the classic `io.modelcontextprotocol.client` API. The `modern.client`
   package speaks only protocol 2026-07-28 (no initialize handshake, no fallback), which most servers
-  don't support yet. Pass the JSON mapper and schema validator explicitly (`Jackson2JsonMapper`,
-  `AcceptingSchemaValidator`): the SDK's defaults use ServiceLoader, and `mcp-json-jackson2` pulls in
-  networknt's validator with YAML and more.
-- `slf4j-api` 2.x **requires** an OSGi Service Loader Mediator (SPI Fly) to resolve. That is why the MCP
-  SDK and SLF4J (+ `slf4j-jdk14`, so its logs go to java.util.logging) are embedded in one class space.
+  don't support yet. `mcp-core` is a bundle whose DS component `McpJsonDefaults` needs
+  `McpJsonMapperSupplier` and `JsonSchemaValidatorSupplier` services: `bscode-mcp-json` provides them
+  (Jackson 2; validation deliberately off). Don't use `mcp-json-jackson2`: it pulls in networknt's
+  validator with YAML and more. Consumers take the suppliers as `@Reference`s and pass them explicitly.
+- `slf4j-api` 2.x as its own bundle **requires** an OSGi Service Loader Mediator (SPI Fly) to resolve.
+  So it is never deployed: `bscode-logging` exports `org.slf4j.*` itself, with its own
+  `SLF4JServiceProvider` and `META-INF/services` in the same class space. Exclude `slf4j-api` from
+  dependencies in `bscode-dist`.
 - The SDK's stdio transport destroys only the process it started; servers run through npx/uvx/docker
   live in child processes. `ProcessTree` lists the descendants *before* closing (afterwards they are
-  re-parented) and stops them all. It reads the SDK's private `process` field (embedded, so the
-  version is fixed; a test fails if the field moves).
+  re-parented) and stops them all (`bscode-process`). `SdkProcess` reads the SDK's private `process`
+  field; the import range pins the SDK minor version, and a test fails if the field moves.
 - "System" theme reads the OS light/dark preference once (gsettings / `defaults` / registry):
   JavaFX 21 has no live color-scheme API (that needs JavaFX 22+).
 
@@ -115,7 +130,10 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     (`TypedProperties`, test dependency on the FileInstall jar).
   - `bscode-mcp-host`: a real SDK MCP server (`TestMcpServer`) in a child JVM over stdio, which starts a
     helper process like npx does (tool calls, approvals, token/env/folder, tool-list changes, the whole
-    process tree stopped); a JDK `HttpServer` as a Streamable HTTP server (Bearer token).
+    process tree stopped, audit events); a JDK `HttpServer` as a Streamable HTTP server (Bearer token).
+  - `bscode-logging`: levels, rules, rotation, JUL bridge. `bscode-process`: command lines, process trees.
+  - `bscode-audit`: hash chain (edited, removed, reordered, forged lines), restart, crash mid-write,
+    retention. Agent and keychain audit events with fakes (`AgentAuditTest`, `AuditedSecretStoreTest`).
   - `bscode-ui-kit`: themes, stylesheet rules (no `#hex` colors in `base.css`, every `-bs-*` color it
     uses is defined), WCAG contrast of every built-in theme and accent.
   - Not unit-tested: JavaFX views, keychain backends, the launcher; test those by hand as below.
@@ -130,6 +148,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   from `mvn dependency:build-classpath -pl bscode-mcp-host -Dmdep.includeScope=test` plus `target/classes`
   and `target/test-classes`). Ask the user before running servers from npm/PyPI (`npx -y`, `uvx`).
 - Set `BSCODE_JAVA_OPTS=-Dbscode.data=<tmp dir>` to keep test runs out of `~/.bscode`.
+- The user may run the app from `bscode-dist/target/bscode`: run manual tests from a **copy** of it, and
+  stop only the process IDs you started (never `pkill`/pattern kills).
 - Tests that store secrets write to the real OS keychain (service `bscode`). Clean up afterwards:
   `secret-tool search --all service bscode` should list nothing.
 

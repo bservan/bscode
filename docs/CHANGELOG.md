@@ -34,9 +34,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   keychain, sent as a header or passed in an environment variable. Tools are named `<server>__<tool>`
   and need approval unless you trust the server's read-only marks. Tools the server adds later
   appear without a restart. Changing a server's settings or stopping the plugin stops the server and
-  every process it started. Built on the MCP Java SDK 2.2.1, which is embedded in the plugin.
+  every process it started. Built on the MCP Java SDK 2.2.1, which runs as its own bundles.
+- Logging bundle (`bscode-logging`): SLF4J, `java.util.logging`, `System.Logger` and OSGi log messages
+  all go to the console and to `logs/bscode.log` in the data folder (rotated by size). The level, per
+  component levels, console and file output are set in Settings → Logging.
+- Audit log (`bscode-audit-api`, `bscode-audit`): a tamper-evident record of tool calls and how they
+  were approved, keychain access (which key, by which bundle; never the secret), settings and plugin
+  changes, which model answered (never prompts or answers) and MCP server connections. Daily JSON Lines
+  files in `audit/` in the data folder; each line carries the hash of the one before, so changed,
+  removed or reordered lines are detected at start-up. Kept 90 days by default (Settings → Audit log).
+- Reusable library bundles split out of the MCP host: `bscode-process` (command lines, stopping process
+  trees) and `bscode-mcp-json` (JSON for the MCP SDK).
 - Unit tests (JUnit 6) for the API, the agent loop, the OpenAI-compatible provider, settings files,
-  themes and the MCP host.
+  themes, the MCP host, logging, the audit log and the keychain service.
 - API baselining in the build: once a release exists, changing an API without the matching version
   bump fails the build.
 
