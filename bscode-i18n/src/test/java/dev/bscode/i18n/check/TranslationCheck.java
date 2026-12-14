@@ -1,8 +1,8 @@
 package dev.bscode.i18n.check;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
@@ -140,9 +140,23 @@ public final class TranslationCheck {
         }
     }
 
+    /**
+     * Reads a file as Felix Metatype does ({@code Properties.load(InputStream)}, ISO-8859-1), after
+     * checking it is plain ASCII: other characters must be written as \\uXXXX escapes, or the Settings
+     * forms would show them garbled.
+     */
     private static Properties load(Path file) throws IOException {
+        byte[] bytes = Files.readAllBytes(file);
+        for (int i = 0, line = 1; i < bytes.length; i++) {
+            if (bytes[i] == '\n') {
+                line++;
+            } else if (bytes[i] < 0) {
+                throw new AssertionError(file + " line " + line
+                        + ": not ASCII; write characters outside ASCII as \\uXXXX escapes");
+            }
+        }
         Properties p = new Properties();
-        try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+        try (InputStream in = new ByteArrayInputStream(bytes)) {
             p.load(in);
         }
         return p;

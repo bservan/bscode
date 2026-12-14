@@ -4,6 +4,9 @@
  * holds the bundle's Metatype (Settings) texts: declare {@code localization = I18n.LOCALIZATION} and
  * {@code %key} names.
  * <p>
+ * The files are plain ASCII: write other characters as &#92;uXXXX escapes (Felix Metatype reads
+ * them as ISO-8859-1, Java's ResourceBundle as UTF-8; escapes work for both).
+ * <p>
  * Patterns are {@link java.text.MessageFormat} patterns: {@code {0}} is the first argument, and an
  * apostrophe is written {@code ''} (translations may use the typographic ’ instead).
  */

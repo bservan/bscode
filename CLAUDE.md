@@ -48,7 +48,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   `<bundle>-i18n` **fragment** (`Fragment-Host`) holding only `bundle_{tr,de,fr,es}.properties`; it is
   deployed next to its host (`bundles/` or `plugins/`). Not translated: text sent to the model (tool
   descriptions and results, system prompt), DEBUG logs, programmer errors, audit details. Patterns are
-  `MessageFormat`: write an apostrophe as `''` or `’`; use `{0,choice,…}` for plurals. Tests: each bundle
+  `MessageFormat`: write an apostrophe as `''` or `\u2019`; files are ASCII, other characters as `\uXXXX`
+  escapes (Felix Metatype reads them as ISO-8859-1); use `{0,choice,…}` for plurals. Tests: each bundle
   runs `TranslationCheck.checkBundle()` (keys used = keys defined), each fragment
   `TranslationCheck.checkFragment(host)` (same keys and placeholders in every language); both come from
   the bscode-i18n test-jar. A key chosen at run time (`"prefix." + id`) is passed as a dynamic prefix;
