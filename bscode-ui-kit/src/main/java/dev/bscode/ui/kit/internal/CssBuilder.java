@@ -65,13 +65,29 @@ final class CssBuilder {
         return css.toString();
     }
 
-    /** Black or white, whichever reads better on the color. */
+    /**
+     * Text color for the accent color: white when it has at least 3:1 contrast (WCAG minimum for
+     * button labels), otherwise near-black. Bright accents such as green or orange need dark text.
+     */
     static String readableOn(String hex) {
-        int r = Integer.parseInt(hex.substring(1, 3), 16);
-        int g = Integer.parseInt(hex.substring(3, 5), 16);
-        int b = Integer.parseInt(hex.substring(5, 7), 16);
-        double luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        return luminance > 0.62 ? "#111111" : "#ffffff";
+        return contrast(hex, "#ffffff") >= 3.0 ? "#ffffff" : "#111111";
+    }
+
+    /** WCAG 2 contrast ratio of two "#rrggbb" colors, from 1 to 21. */
+    static double contrast(String a, String b) {
+        double la = relativeLuminance(a);
+        double lb = relativeLuminance(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    private static double relativeLuminance(String hex) {
+        double sum = 0;
+        double[] weights = {0.2126, 0.7152, 0.0722};
+        for (int i = 0; i < 3; i++) {
+            double v = Integer.parseInt(hex.substring(1 + 2 * i, 3 + 2 * i), 16) / 255.0;
+            sum += weights[i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+        }
+        return sum;
     }
 
     private static String alpha(String hex, int alpha) {
