@@ -1,0 +1,19 @@
+# An MCP server: one file per server, named dev.bscode.mcp.server-<name>.cfg (no '-' in <name>).
+# Remove ".example" to use it, or add servers in Settings → MCP server.
+#
+# Local program (stdio): the MCP reference server, started with npx (needs Node.js).
+name=everything
+transport=stdio
+command=npx -y @modelcontextprotocol/server-everything
+# Approval: always (ask before every call) or read-only-hint (trust the server's read-only marks).
+approval=always
+
+# Remote server (Streamable HTTP), e.g.:
+#   transport=http
+#   url=https://example.com/mcp
+#   token=secret:dev.bscode.mcp.server-example/token    (set the token in Settings: it goes to the keychain)
+#   tokenHeader=Authorization                          ("Bearer " is added)
+#
+# Local program that needs a token in its environment, e.g.:
+#   token=env:GITLAB_TOKEN
+#   tokenEnvVar=GITLAB_PERSONAL_ACCESS_TOKEN

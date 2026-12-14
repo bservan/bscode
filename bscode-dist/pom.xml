@@ -15,7 +15,7 @@
 
   <properties>
     <app.dir>${project.build.directory}/bscode</app.dir>
-    <plugin.artifacts>bscode-provider-openai,bscode-tools-basic</plugin.artifacts>
+    <plugin.artifacts>bscode-provider-openai,bscode-tools-basic,bscode-mcp-host</plugin.artifacts>
     <launcher.artifacts>bscode-launcher,org.apache.felix.framework</launcher.artifacts>
   </properties>
 
@@ -44,6 +44,8 @@
     <!-- plugins/ -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-openai</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId></dependency>
+    <!-- The MCP SDK, Reactor and SLF4J are embedded in the plugin: keep them out of bundles/. -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
   </dependencies>
 
   <build>
