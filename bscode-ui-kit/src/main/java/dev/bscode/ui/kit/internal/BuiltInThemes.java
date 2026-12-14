@@ -46,6 +46,11 @@ final class BuiltInThemes {
 
     static final List<Theme> ALL = List.of(LIGHT, DARK, NORD, SOLARIZED_LIGHT, HIGH_CONTRAST);
 
+    /** Built-in themes have translated names (appearance.theme.<id>). */
+    static boolean isBuiltIn(String id) {
+        return ALL.stream().anyMatch(t -> t.id().equals(id));
+    }
+
     private BuiltInThemes() {
     }
 

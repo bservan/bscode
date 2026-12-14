@@ -4,8 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import dev.bscode.i18n.Messages;
+
 /** Turns a command line typed by the user into the program and its arguments. */
 public final class CommandLine {
+
+    private static final Messages MSG = Messages.of(CommandLine.class);
 
     private CommandLine() {
     }
@@ -52,7 +56,7 @@ public final class CommandLine {
             }
         }
         if (quote != 0) {
-            throw new IllegalArgumentException("Unclosed quote in command: " + line);
+            throw new IllegalArgumentException(MSG.get("command.unclosed.quote", line));
         }
         if (inWord) {
             words.add(word.toString());

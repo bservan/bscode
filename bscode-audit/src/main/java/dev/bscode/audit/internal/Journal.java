@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.audit.AuditCategories;
 import dev.bscode.audit.AuditEvent;
 
@@ -23,6 +24,8 @@ import dev.bscode.audit.AuditEvent;
  * Every line is forced to disk before {@link #append} returns.
  */
 final class Journal implements AutoCloseable {
+
+    private static final Messages MSG = Messages.of(Journal.class);
 
     static final String PREFIX = "audit-";
     static final String SUFFIX = ".jsonl";
@@ -179,7 +182,7 @@ final class Journal implements AutoCloseable {
                     if (line.isBlank()) {
                         continue;
                     }
-                    String where = file.getFileName() + " line " + number;
+                    String where = MSG.get("audit.where", file.getFileName(), String.valueOf(number));
                     JournalFormat.Entry entry;
                     try {
                         entry = JournalFormat.parse(line);
@@ -190,10 +193,10 @@ final class Journal implements AutoCloseable {
                         continue;
                     }
                     if (prevHash != null && !entry.prev().equals(prevHash)) {
-                        problems.add(where + ": does not follow the line before (a line was removed, added or moved)");
+                        problems.add(where + ": " + MSG.get("audit.line.unlinked"));
                     }
                     if (prevSeq >= 0 && entry.seq() != prevSeq + 1) {
-                        problems.add(where + ": sequence jumps from " + prevSeq + " to " + entry.seq());
+                        problems.add(where + ": " + MSG.get("audit.line.gap", String.valueOf(prevSeq), String.valueOf(entry.seq())));
                     }
                     prevHash = entry.hash();
                     prevSeq = entry.seq();

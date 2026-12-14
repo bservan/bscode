@@ -26,6 +26,7 @@ import org.osgi.service.metatype.annotations.Designate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.model.Cancellable;
 import dev.bscode.api.model.Capability;
 import dev.bscode.api.model.ChatListener;
@@ -43,6 +44,8 @@ import dev.bscode.api.secret.SecretStoreException;
 @Component(configurationPid = OpenAiCompatibleProvider.PID, configurationPolicy = ConfigurationPolicy.REQUIRE)
 @Designate(ocd = OpenAiCompatibleConfig.class, factory = true)
 public class OpenAiCompatibleProvider implements ModelProvider {
+
+    private static final Messages MSG = Messages.of(OpenAiCompatibleProvider.class);
 
     public static final String PID = "dev.bscode.provider.openai";
 
@@ -102,7 +105,7 @@ public class OpenAiCompatibleProvider implements ModelProvider {
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
-                throw new IOException("GET /models returned HTTP " + response.statusCode() + ": " + response.body());
+                throw new IOException(MSG.get("openai.models.http", response.statusCode(), response.body()));
             }
             List<ModelInfo> models = new ArrayList<>();
             for (JsonNode node : json.readTree(response.body()).path("data")) {
@@ -114,7 +117,7 @@ public class OpenAiCompatibleProvider implements ModelProvider {
             return models;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while listing models", e);
+            throw new IOException(MSG.get("openai.models.interrupted"), e);
         }
     }
 
@@ -135,7 +138,7 @@ public class OpenAiCompatibleProvider implements ModelProvider {
             SecretRefs.resolve(config.apiKey(), secretStore.get())
                     .ifPresent(key -> builder.header("Authorization", "Bearer " + key.strip()));
         } catch (SecretStoreException e) {
-            throw new IOException("Cannot read the API key: " + e.getMessage(), e);
+            throw new IOException(MSG.get("openai.key.failed", e.getMessage()), e);
         }
         return builder;
     }

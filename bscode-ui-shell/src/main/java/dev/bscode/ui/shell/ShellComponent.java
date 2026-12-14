@@ -22,6 +22,7 @@ import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 
 import dev.bscode.api.ui.UiContribution;
+import dev.bscode.i18n.Messages;
 import dev.bscode.ui.kit.Fx;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
@@ -50,6 +51,7 @@ import javafx.stage.Stage;
 public class ShellComponent {
 
     private static final Logger LOG = System.getLogger(ShellComponent.class.getName());
+    private static final Messages MSG = Messages.of(ShellComponent.class);
 
     private final List<UiContribution> contributions = new CopyOnWriteArrayList<>();
     private final AtomicReference<ThemeService> themes = new AtomicReference<>();
@@ -198,7 +200,7 @@ public class ShellComponent {
         themeToggle.setManaged(service != null);
         if (service != null) {
             boolean dark = service.current().dark();
-            themeToggle.setText(dark ? "Light mode" : "Dark mode");
+            themeToggle.setText(dark ? MSG.get("shell.mode.light") : MSG.get("shell.mode.dark"));
             themeToggle.setGraphic(Icons.icon(dark ? Icons.SUN : Icons.MOON, 18));
         }
     }
@@ -231,7 +233,7 @@ public class ShellComponent {
                     button.setGraphic(icon);
                 }
             } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "Page " + c.id() + " failed to create its icon", e);
+                LOG.log(Level.WARNING, MSG.get("shell.icon.failed", c.id()), e);
             }
             button.setOnAction(e -> {
                 button.setSelected(true); // clicking the current page must not unselect it
@@ -244,8 +246,7 @@ public class ShellComponent {
 
         if (sorted.isEmpty()) {
             selected = null;
-            VBox empty = new VBox(8, Ui.heading("No pages installed"),
-                    Ui.caption("Add a UI plugin to the plugins folder."));
+            VBox empty = new VBox(8, Ui.heading(MSG.get("shell.empty")), Ui.caption(MSG.get("shell.empty.hint")));
             empty.setAlignment(Pos.CENTER);
             content.getChildren().setAll(empty);
         } else if (!userChosePage && selected != sorted.get(0)) {
@@ -264,8 +265,8 @@ public class ShellComponent {
             try {
                 view = contribution.createView();
             } catch (RuntimeException e) {
-                LOG.log(Level.ERROR, "Page " + contribution.id() + " failed to create its view", e);
-                view = Ui.text("This page failed to load: " + e);
+                LOG.log(Level.ERROR, MSG.get("shell.view.failed", contribution.id()), e);
+                view = Ui.text(MSG.get("shell.view.failed.text", e));
             }
             views.put(contribution, view);
         }
@@ -287,7 +288,7 @@ public class ShellComponent {
         try {
             contribution.disposeView();
         } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "Page " + contribution.id() + " failed to dispose its view", e);
+            LOG.log(Level.WARNING, MSG.get("shell.dispose.failed", contribution.id()), e);
         }
     }
 
@@ -297,7 +298,7 @@ public class ShellComponent {
             try {
                 context.getBundle(0).stop();
             } catch (BundleException | IllegalStateException e) {
-                LOG.log(Level.ERROR, "Could not stop the framework", e);
+                LOG.log(Level.ERROR, MSG.get("shell.stop.failed"), e);
                 System.exit(1);
             }
         });

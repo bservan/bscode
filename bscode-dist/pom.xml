@@ -15,7 +15,7 @@
 
   <properties>
     <app.dir>${project.build.directory}/bscode</app.dir>
-    <plugin.artifacts>bscode-provider-openai,bscode-tools-basic,bscode-mcp-host</plugin.artifacts>
+    <plugin.artifacts>bscode-provider-openai,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n</plugin.artifacts>
     <launcher.artifacts>bscode-launcher,org.apache.felix.framework</launcher.artifacts>
   </properties>
 
@@ -36,6 +36,7 @@
     <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.fileinstall</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId></dependency>
@@ -49,10 +50,23 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-settings</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-secret-keychain</artifactId></dependency>
     <!-- plugins/ -->
+    <!-- Translations: each -i18n fragment goes where its host goes (core: bundles/, plugin: plugins/). -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-secret-keychain-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-settings-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-openai</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-openai-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId></dependency>
     <!-- The MCP SDK, Reactor and SLF4J are embedded in the plugin: keep them out of bundles/. -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host-i18n</artifactId></dependency>
   </dependencies>
 
   <build>

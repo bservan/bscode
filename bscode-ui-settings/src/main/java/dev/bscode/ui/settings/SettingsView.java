@@ -12,6 +12,7 @@ import java.util.Set;
 import org.osgi.service.metatype.AttributeDefinition;
 import org.osgi.service.metatype.ObjectClassDefinition;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.api.secret.SecretStore;
 import dev.bscode.ui.kit.Dialogs;
@@ -39,6 +40,8 @@ import javafx.scene.layout.VBox;
 /** Settings screen. FX thread only, except the methods called by {@link SettingsPage} which post to it. */
 final class SettingsView {
 
+    private static final Messages MSG = Messages.of(SettingsView.class);
+
     /** Properties set by the framework or FileInstall, never written back to the .cfg file. */
     private static final Set<String> SYSTEM_PROPERTIES = Set.of("service.pid", "service.factoryPid",
             "service.bundleLocation", ConfFiles.FILENAME_PROPERTY);
@@ -54,9 +57,9 @@ final class SettingsView {
     private final VBox instanceBox;
     private final GridPane form = new GridPane();
     private final Label formTitle = Ui.heading("");
-    private final Button saveButton = Ui.primary("Save");
-    private final Button revertButton = Ui.secondary("Revert");
-    private final Button deleteButton = Ui.withIcon(Ui.danger("Delete"), Icons.DELETE);
+    private final Button saveButton = Ui.primary(MSG.get("settings.save"));
+    private final Button revertButton = Ui.secondary(MSG.get("settings.revert"));
+    private final Button deleteButton = Ui.withIcon(Ui.danger(MSG.get("settings.delete")), Icons.DELETE);
     private final Label status = Ui.caption("");
     private final VBox detail;
 
@@ -86,7 +89,7 @@ final class SettingsView {
                 }
             }
         });
-        VBox subnav = new VBox(6, Ui.heading("Settings"), Ui.caption("Each plugin describes its own settings."),
+        VBox subnav = new VBox(6, Ui.heading(MSG.get("settings.title")), Ui.caption(MSG.get("settings.subtitle")),
                 sectionList);
         subnav.getStyleClass().add("bs-subnav");
         subnav.setPrefWidth(260);
@@ -99,7 +102,7 @@ final class SettingsView {
         VBox header = new VBox(8, title, description, badges);
 
         instanceList.setPrefHeight(150);
-        instanceList.setPlaceholder(Ui.caption("No instances yet."));
+        instanceList.setPlaceholder(Ui.caption(MSG.get("settings.instances.none")));
         instanceList.getSelectionModel().selectedItemProperty().addListener((o, oldName, newName) -> {
             if (updating || newName == null || section == null) {
                 return;
@@ -116,10 +119,10 @@ final class SettingsView {
                 updating = false;
             }
         });
-        Button addButton = Ui.withIcon(Ui.secondary("Add…"), Icons.ADD);
+        Button addButton = Ui.withIcon(Ui.secondary(MSG.get("settings.add")), Icons.ADD);
         addButton.setOnAction(e -> addInstance());
         deleteButton.setOnAction(e -> deleteInstance());
-        HBox instanceHeader = new HBox(8, Ui.heading("Instances"), Ui.hspacer(), addButton, deleteButton);
+        HBox instanceHeader = new HBox(8, Ui.heading(MSG.get("settings.instances")), Ui.hspacer(), addButton, deleteButton);
         instanceHeader.setAlignment(Pos.CENTER_LEFT);
         instanceBox = Ui.card(instanceHeader, instanceList);
 
@@ -227,8 +230,8 @@ final class SettingsView {
             }
         } else {
             section = null;
-            title.setText("Settings");
-            description.setText("No installed plugin has settings.");
+            title.setText(MSG.get("settings.title"));
+            description.setText(MSG.get("settings.none"));
             instanceBox.setVisible(false);
             instanceBox.setManaged(false);
             clearForm();
@@ -273,9 +276,9 @@ final class SettingsView {
     private void updateKeychainLabel() {
         SecretStore store = page.secretStore();
         if (store != null) {
-            Ui.setBadge(keychain, "Secrets in " + store.backendName(), Ui.Tone.ACCENT);
+            Ui.setBadge(keychain, MSG.get("settings.keychain", store.backendName()), Ui.Tone.ACCENT);
         } else {
-            Ui.setBadge(keychain, "No keychain: use env:NAME for secrets", Ui.Tone.WARNING);
+            Ui.setBadge(keychain, MSG.get("settings.keychain.none"), Ui.Tone.WARNING);
         }
     }
 
@@ -289,7 +292,7 @@ final class SettingsView {
         if (name == null || section == null) {
             configName = null;
             clearForm();
-            formTitle.setText(section != null && section.factory() ? "No instance yet. Click Add… to create one." : "");
+            formTitle.setText(section != null && section.factory() ? MSG.get("settings.instance.none") : "");
             return;
         }
         configName = name;
@@ -299,7 +302,7 @@ final class SettingsView {
         if (section.factory()) {
             formTitle.setText(name.substring(section.pid().length() + 1));
         } else {
-            formTitle.setText(props == null ? "Using defaults. Save to create " + name + ".cfg." : "");
+            formTitle.setText(props == null ? MSG.get("settings.defaults", name + ".cfg") : "");
         }
         deleteButton.setDisable(false);
     }
@@ -388,7 +391,7 @@ final class SettingsView {
         String name = configName;
         boolean wasNew = isNew;
         saveButton.setDisable(true);
-        showStatus("Saving…", false);
+        showStatus(MSG.get("settings.saving"), false);
         // The keychain may block (unlock prompt): never on the FX thread.
         Thread.ofVirtual().name("bscode-settings-save").start(() -> {
             try {
@@ -408,13 +411,13 @@ final class SettingsView {
                     if (name.equals(configName)) {
                         dirty = false;
                         isNew = false;
-                        showStatus("Saved. Changes apply within a second.", false);
+                        showStatus(MSG.get("settings.saved"), false);
                     }
                 });
             } catch (Exception e) {
                 fx(() -> {
                     saveButton.setDisable(false);
-                    showStatus("Could not save: " + e.getMessage(), true);
+                    showStatus(MSG.get("settings.save.failed", e.getMessage()), true);
                     if (wasNew) {
                         isNew = true;
                     }
@@ -427,19 +430,19 @@ final class SettingsView {
         if (section == null || !section.factory() || !confirmDiscard()) {
             return;
         }
-        Optional<String> answer = Dialogs.prompt(root, "Add " + section.ocd().getName(),
-                "Name for the new instance (lowercase letters, digits, '_' or '.')", "");
+        Optional<String> answer = Dialogs.prompt(root, MSG.get("settings.add.title", section.ocd().getName()),
+                MSG.get("settings.add.name"), "");
         if (answer.isEmpty() || answer.get().isEmpty()) {
             return;
         }
         String instance = answer.get();
         if (!ConfFiles.INSTANCE_NAME.matcher(instance).matches()) {
-            showStatus("\"" + instance + "\" is not a valid name: use lowercase letters, digits, '_' or '.'.", true);
+            showStatus(MSG.get("settings.add.invalid", instance), true);
             return;
         }
         String name = ConfFiles.factoryConfigName(section.pid(), instance);
         if (page.files().exists(name) || page.configurations(section).containsKey(name)) {
-            showStatus("An instance named \"" + instance + "\" already exists.", true);
+            showStatus(MSG.get("settings.add.exists", instance), true);
             return;
         }
         configName = name;
@@ -450,9 +453,9 @@ final class SettingsView {
         updating = true;
         instanceList.getSelectionModel().clearSelection();
         updating = false;
-        formTitle.setText(instance + " (new, not saved yet)");
+        formTitle.setText(MSG.get("settings.add.unsaved", instance));
         deleteButton.setDisable(true);
-        showStatus("Fill in the form and click Save.", false);
+        showStatus(MSG.get("settings.add.fill"), false);
     }
 
     private void deleteInstance() {
@@ -460,8 +463,8 @@ final class SettingsView {
             return;
         }
         String name = configName;
-        if (!Dialogs.confirm(root, "Delete \"" + name.substring(section.pid().length() + 1) + "\"?",
-                "Its settings file is deleted, and its secrets are removed from the keychain.", "Delete", true)) {
+        if (!Dialogs.confirm(root, MSG.get("settings.delete.title", name.substring(section.pid().length() + 1)),
+                MSG.get("settings.delete.text"), MSG.get("settings.delete"), true)) {
             return;
         }
         List<String> secretKeys = new ArrayList<>();
@@ -482,10 +485,10 @@ final class SettingsView {
                 }
                 fx(() -> {
                     showConfig(null);
-                    showStatus("Deleted.", false);
+                    showStatus(MSG.get("settings.deleted"), false);
                 });
             } catch (Exception e) {
-                fx(() -> showStatus("Could not delete: " + e.getMessage(), true));
+                fx(() -> showStatus(MSG.get("settings.delete.failed", e.getMessage()), true));
             }
         });
     }
@@ -494,8 +497,8 @@ final class SettingsView {
         if (!dirty) {
             return true;
         }
-        boolean discard = Dialogs.confirm(root, "Discard unsaved changes?",
-                "The changes you made to this form will be lost.", "Discard", true);
+        boolean discard = Dialogs.confirm(root, MSG.get("settings.discard.title"), MSG.get("settings.discard.text"),
+                MSG.get("settings.discard"), true);
         if (discard) {
             dirty = false;
             isNew = false;

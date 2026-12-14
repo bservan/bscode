@@ -5,7 +5,9 @@ import java.util.concurrent.CompletionStage;
 
 import org.osgi.service.component.annotations.Component;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.ApprovalHandler;
+import dev.bscode.api.tool.RiskLevel;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolSpec;
 import dev.bscode.ui.kit.Dialogs;
@@ -29,30 +31,40 @@ import javafx.scene.layout.VBox;
 @Component(service = ApprovalHandler.class)
 public class ApprovalDialog implements ApprovalHandler {
 
+    private static final Messages MSG = Messages.of(ApprovalDialog.class);
+
     @Override
     public CompletionStage<Boolean> approve(ToolCall call, ToolSpec spec) {
         CompletableFuture<Boolean> answer = new CompletableFuture<>();
         Platform.runLater(() -> {
-            ButtonType allow = new ButtonType("Allow", ButtonBar.ButtonData.OK_DONE);
-            ButtonType deny = new ButtonType("Deny", ButtonBar.ButtonData.CANCEL_CLOSE);
+            ButtonType allow = new ButtonType(MSG.get("approval.allow"), ButtonBar.ButtonData.OK_DONE);
+            ButtonType deny = new ButtonType(MSG.get("approval.deny"), ButtonBar.ButtonData.CANCEL_CLOSE);
             Alert alert = Dialogs.own(new Alert(Alert.AlertType.NONE, "", allow, deny), null);
-            alert.setTitle("Allow tool call?");
-            alert.setHeaderText("Allow \"" + spec.name() + "\" to run?");
+            alert.setTitle(MSG.get("approval.title"));
+            alert.setHeaderText(MSG.get("approval.header", spec.name()));
 
             HBox risk = new HBox(8, Icons.icon(Icons.WARNING, 16),
-                    Ui.badge(spec.risk().name().replace('_', ' ').toLowerCase(), Ui.Tone.WARNING));
+                    Ui.badge(riskLabel(spec.risk()), Ui.Tone.WARNING));
             risk.setAlignment(Pos.CENTER_LEFT);
             TextArea args = new TextArea(call.arguments());
             args.setEditable(false);
             args.setWrapText(true);
             args.setPrefRowCount(6);
             args.getStyleClass().add(Styles.MONO);
-            VBox content = new VBox(10, Ui.text(spec.description()), risk, Ui.caption("Arguments"), args);
+            VBox content = new VBox(10, Ui.text(spec.description()), risk, Ui.caption(MSG.get("approval.arguments")), args);
             content.setPrefWidth(460);
             alert.getDialogPane().setContent(content);
             Dialogs.style(alert, allow, Styles.PRIMARY);
             answer.complete(alert.showAndWait().filter(allow::equals).isPresent());
         });
         return answer;
+    }
+
+    private static String riskLabel(RiskLevel risk) {
+        return switch (risk) {
+            case READ_ONLY -> MSG.get("risk.read.only");
+            case WRITE -> MSG.get("risk.write");
+            case DANGEROUS -> MSG.get("risk.dangerous");
+        };
     }
 }

@@ -1,5 +1,6 @@
 package dev.bscode.ui.kit;
 
+import dev.bscode.i18n.Messages;
 import java.util.Optional;
 
 import javafx.scene.Node;
@@ -16,6 +17,8 @@ import javafx.stage.Window;
  * window, which then silently ignores every click. FX thread only.
  */
 public final class Dialogs {
+
+    private static final Messages MSG = Messages.of(Dialogs.class);
 
     private Dialogs() {
     }
@@ -42,7 +45,7 @@ public final class Dialogs {
      */
     public static boolean confirm(Node near, String title, String message, String confirmText, boolean destructive) {
         ButtonType ok = new ButtonType(confirmText, ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType cancel = cancelButton();
         Alert alert = own(new Alert(Alert.AlertType.NONE, "", ok, cancel), near);
         alert.setTitle(title);
         alert.setHeaderText(title);
@@ -57,8 +60,15 @@ public final class Dialogs {
         dialog.setTitle(title);
         dialog.setHeaderText(message);
         dialog.setGraphic(null);
-        style(dialog, ButtonType.OK, Styles.PRIMARY);
+        // Our own buttons: JavaFX's ButtonType.OK/CANCEL follow the OS language, not bscode's.
+        ButtonType ok = new ButtonType(MSG.get("dialog.ok"), ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(ok, cancelButton());
+        style(dialog, ok, Styles.PRIMARY);
         return dialog.showAndWait().map(String::strip);
+    }
+
+    private static ButtonType cancelButton() {
+        return new ButtonType(MSG.get("dialog.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
     }
 
     /** Styles one button of a dialog, e.g. the confirm button as primary. */

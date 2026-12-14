@@ -18,6 +18,7 @@ import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.secret.SecretStore;
 import dev.bscode.audit.AuditEvent;
 import dev.bscode.audit.AuditLog;
@@ -30,6 +31,7 @@ import dev.bscode.audit.AuditLog;
 public class KeychainSecretStore {
 
     private static final Logger LOG = System.getLogger(KeychainSecretStore.class.getName());
+    private static final Messages MSG = Messages.of(KeychainSecretStore.class);
 
     private final AtomicReference<AuditLog> auditLog = new AtomicReference<>();
     private ServiceRegistration<SecretStore> registration;
@@ -40,11 +42,11 @@ public class KeychainSecretStore {
         try {
             backend = Backends.detect();
         } catch (Throwable t) { // e.g. JNA missing or native library failed to load
-            LOG.log(Level.WARNING, "No keychain available: " + t, t);
+            LOG.log(Level.WARNING, MSG.get("keychain.none.error", t), t);
             return;
         }
         if (backend == null) {
-            LOG.log(Level.WARNING, "No keychain available on this system (on Linux, install libsecret-tools).");
+            LOG.log(Level.WARNING, MSG.get("keychain.none"));
             return;
         }
         Dictionary<String, Object> props = new Hashtable<>();
@@ -79,7 +81,7 @@ public class KeychainSecretStore {
             try {
                 log.record(event);
             } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "Audit log failed", e);
+                LOG.log(Level.WARNING, MSG.get("keychain.audit.failed"), e);
             }
         }
     }

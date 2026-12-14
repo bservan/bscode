@@ -15,6 +15,7 @@ import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.AgentListener;
 import dev.bscode.api.agent.AgentRequest;
 import dev.bscode.api.agent.AgentRun;
@@ -33,6 +34,7 @@ import dev.bscode.audit.AuditLog;
 public class AgentServiceImpl implements AgentService {
 
     private static final Logger LOG = System.getLogger(AgentServiceImpl.class.getName());
+    private static final Messages MSG = Messages.of(AgentServiceImpl.class);
 
     private final Map<String, ModelProvider> modelProviders = new ConcurrentHashMap<>();
     private final CopyOnWriteArrayList<ToolProvider> toolProviders = new CopyOnWriteArrayList<>();
@@ -47,7 +49,7 @@ public class AgentServiceImpl implements AgentService {
     void addModelProvider(ModelProvider provider) {
         ModelProvider previous = modelProviders.put(provider.id(), provider);
         if (previous != null && previous != provider) {
-            LOG.log(Level.WARNING, "Two model providers share the id ''{0}''; using the newest", provider.id());
+            LOG.log(Level.WARNING, MSG.get("agent.provider.duplicate", provider.id()));
         }
     }
 
@@ -127,7 +129,7 @@ public class AgentServiceImpl implements AgentService {
             try {
                 log.record(event);
             } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "Audit log failed", e);
+                LOG.log(Level.WARNING, MSG.get("agent.audit.failed"), e);
             }
         }
     }

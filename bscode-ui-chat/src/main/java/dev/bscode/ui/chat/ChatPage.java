@@ -10,6 +10,7 @@ import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.AgentService;
 import dev.bscode.api.model.ModelProvider;
 import dev.bscode.api.ui.UiContribution;
@@ -19,6 +20,8 @@ import javafx.scene.Node;
 /** The chat page. */
 @Component(service = UiContribution.class)
 public class ChatPage implements UiContribution {
+
+    private static final Messages MSG = Messages.of(ChatPage.class);
 
     private final AtomicReference<AgentService> agent = new AtomicReference<>();
     private final List<ModelProvider> providers = new CopyOnWriteArrayList<>();
@@ -70,7 +73,7 @@ public class ChatPage implements UiContribution {
 
     @Override
     public String title() {
-        return "Chat";
+        return MSG.get("chat.title");
     }
 
     @Override

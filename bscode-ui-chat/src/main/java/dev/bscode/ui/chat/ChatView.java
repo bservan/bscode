@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.AgentListener;
 import dev.bscode.api.agent.AgentRequest;
 import dev.bscode.api.agent.AgentResult;
@@ -47,15 +48,15 @@ import javafx.util.Duration;
 /** One conversation, built from plain JavaFX nodes styled by the UI kit. FX thread only unless noted. */
 final class ChatView {
 
+    private static final Messages MSG = Messages.of(ChatView.class);
+
     private static final int MAX_STEPS = 10;
     private static final double COLUMN_WIDTH = 860;
     private static final String SYSTEM_PROMPT =
             "You are a helpful assistant running in the bscode desktop app. Use the available tools when they help.";
-    private static final List<String> SUGGESTIONS = List.of(
-            "What time is it in Tokyo?",
-            "Explain OSGi in one paragraph",
-            "Write a haiku about Java",
-            "Give me three ideas for a weekend project");
+    /** The model gets English instructions; it answers in the language the user writes in. */
+    private static final List<String> SUGGESTIONS = List.of(MSG.get("chat.suggestion.time"),
+            MSG.get("chat.suggestion.osgi"), MSG.get("chat.suggestion.haiku"), MSG.get("chat.suggestion.weekend"));
 
     private record ModelChoice(String providerId, String providerName, String modelId) {
         @Override
@@ -87,11 +88,11 @@ final class ChatView {
         this.page = page;
 
         // ---- top bar: model picker
-        modelBox.setPromptText("Select a model");
+        modelBox.setPromptText(MSG.get("chat.model.prompt"));
         modelBox.setPrefWidth(340);
-        Button refresh = Ui.iconButton(Icons.REFRESH, "Reload the model list");
+        Button refresh = Ui.iconButton(Icons.REFRESH, MSG.get("chat.models.reload"));
         refresh.setOnAction(e -> refreshModels());
-        Button newChat = Ui.withIcon(Ui.secondary("New chat"), Icons.ADD);
+        Button newChat = Ui.withIcon(Ui.secondary(MSG.get("chat.new")), Icons.ADD);
         newChat.setOnAction(e -> newChat());
         HBox top = new HBox(8, Icons.icon(Icons.SPARKLE, 18), modelBox, refresh, status, Ui.hspacer(), newChat);
         top.getChildren().get(0).getStyleClass().add(Styles.ICON_ACCENT);
@@ -112,7 +113,7 @@ final class ChatView {
         StackPane center = new StackPane(scroll, emptyState);
 
         // ---- composer
-        input.setPromptText("Ask anything…");
+        input.setPromptText(MSG.get("chat.input.prompt"));
         input.setWrapText(true);
         input.setPrefRowCount(2);
         input.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
@@ -133,7 +134,7 @@ final class ChatView {
                 send();
             }
         });
-        HBox composerBar = new HBox(8, Ui.caption("Enter to send  ·  Shift+Enter for a new line"), Ui.hspacer(),
+        HBox composerBar = new HBox(8, Ui.caption(MSG.get("chat.input.hint")), Ui.hspacer(),
                 sendButton);
         composerBar.setAlignment(Pos.CENTER_LEFT);
         composerBar.setPadding(new Insets(0, 0, 0, 8));
@@ -169,7 +170,7 @@ final class ChatView {
     void refreshModels() {
         int generation = ++refreshGeneration;
         List<ModelProvider> providers = page.providers();
-        Platform.runLater(() -> setStatus(providers.isEmpty() ? "No model providers" : "Loading models…",
+        Platform.runLater(() -> setStatus(providers.isEmpty() ? MSG.get("chat.models.none") : MSG.get("chat.models.loading"),
                 providers.isEmpty() ? Ui.Tone.WARNING : Ui.Tone.NEUTRAL, null));
         Thread.ofVirtual().name("bscode-chat-models").start(() -> {
             List<ModelChoice> choices = new ArrayList<>();
@@ -195,12 +196,13 @@ final class ChatView {
                     modelBox.setValue(choices.isEmpty() ? null : choices.get(0));
                 }
                 if (!errors.isEmpty()) {
-                    setStatus(errors.size() == providers.size() ? "Unavailable" : choices.size() + " models  ·  "
-                            + errors.size() + " unavailable", Ui.Tone.DANGER, String.join("\n", errors));
+                    setStatus(errors.size() == providers.size() ? MSG.get("chat.models.unavailable")
+                            : MSG.get("chat.models.partly", choices.size(), errors.size()), Ui.Tone.DANGER,
+                            String.join("\n", errors));
                 } else if (providers.isEmpty()) {
-                    setStatus("No model providers", Ui.Tone.WARNING, "Add one in Settings.");
+                    setStatus(MSG.get("chat.models.none"), Ui.Tone.WARNING, MSG.get("chat.models.none.hint"));
                 } else {
-                    setStatus(choices.size() + (choices.size() == 1 ? " model" : " models"), Ui.Tone.SUCCESS, null);
+                    setStatus(MSG.get("chat.models.count", choices.size()), Ui.Tone.SUCCESS, null);
                 }
             });
         });
@@ -234,12 +236,12 @@ final class ChatView {
         }
         AgentService agent = page.agent();
         if (agent == null) {
-            addNote("The agent service is not available. Is the core agent bundle running?", true);
+            addNote(MSG.get("chat.agent.missing"), true);
             return;
         }
         ModelChoice model = modelBox.getValue();
         if (model == null) {
-            addNote("Select a model first.", true);
+            addNote(MSG.get("chat.model.missing"), true);
             return;
         }
 
@@ -259,7 +261,7 @@ final class ChatView {
 
     private void setBusy(boolean busy) {
         sendButton.setGraphic(Icons.icon(busy ? Icons.STOP : Icons.SEND, 16));
-        sendButton.setTooltip(new Tooltip(busy ? "Stop" : "Send"));
+        sendButton.setTooltip(new Tooltip(busy ? MSG.get("chat.stop") : MSG.get("chat.send")));
         modelBox.setDisable(busy);
     }
 
@@ -311,9 +313,9 @@ final class ChatView {
                     stopThinking();
                     history.addAll(consistentPrefix(result.newMessages()));
                     switch (result.outcome()) {
-                        case FAILED -> addNote("Error: " + describe(result.error()), true);
-                        case CANCELLED -> addNote("Stopped.", false);
-                        case MAX_STEPS -> addNote("Stopped after " + MAX_STEPS + " steps.", false);
+                        case FAILED -> addNote(MSG.get("chat.run.failed", describe(result.error())), true);
+                        case CANCELLED -> addNote(MSG.get("chat.run.cancelled"), false);
+                        case MAX_STEPS -> addNote(MSG.get("chat.run.max.steps", MAX_STEPS), false);
                         case COMPLETED -> { }
                     }
                 }
@@ -367,8 +369,8 @@ final class ChatView {
         mark.getStyleClass().add("bs-hero-mark");
         mark.setMinSize(64, 64);
         mark.setMaxSize(64, 64);
-        Label title = Ui.title("How can I help you today?");
-        Label caption = Ui.caption("Pick a model above, then ask a question or try one of these.");
+        Label title = Ui.title(MSG.get("chat.empty.title"));
+        Label caption = Ui.caption(MSG.get("chat.empty.hint"));
         FlowPane suggestions = new FlowPane(8, 8);
         suggestions.setAlignment(Pos.CENTER);
         suggestions.setMaxWidth(620);
@@ -430,7 +432,7 @@ final class ChatView {
         args.getStyleClass().addAll(Styles.MONO, Styles.MUTED);
         HBox header = new HBox(8, Icons.icon(Icons.TOOL, 14), name, args);
         header.setAlignment(Pos.CENTER_LEFT);
-        Label result = Ui.mono("Running…");
+        Label result = Ui.mono(MSG.get("chat.tool.running"));
         result.getStyleClass().add(Styles.MUTED);
         VBox card = new VBox(6, header, result);
         card.getStyleClass().add("bs-tool");
@@ -469,7 +471,7 @@ final class ChatView {
         if (thinking != null) {
             return;
         }
-        Label dots = Ui.caption("Thinking…");
+        Label dots = Ui.caption(MSG.get("chat.thinking"));
         FadeTransition pulse = new FadeTransition(Duration.millis(700), dots);
         pulse.setFromValue(1.0);
         pulse.setToValue(0.35);
@@ -504,7 +506,7 @@ final class ChatView {
     }
 
     private static void copyMenu(Label label) {
-        MenuItem copy = new MenuItem("Copy");
+        MenuItem copy = new MenuItem(MSG.get("chat.copy"));
         copy.setOnAction(e -> {
             ClipboardContent content = new ClipboardContent();
             content.putString(label.getText());
@@ -519,7 +521,7 @@ final class ChatView {
 
     private static String describe(Throwable t) {
         if (t == null) {
-            return "unknown";
+            return MSG.get("chat.error.unknown");
         }
         String msg = t.getMessage();
         return msg != null && !msg.isBlank() ? msg : t.getClass().getSimpleName();

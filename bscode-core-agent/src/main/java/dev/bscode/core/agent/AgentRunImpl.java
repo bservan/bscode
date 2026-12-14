@@ -10,6 +10,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.AgentListener;
 import dev.bscode.api.agent.AgentOutcome;
 import dev.bscode.api.agent.AgentRequest;
@@ -34,6 +35,7 @@ import dev.bscode.api.tool.ToolSpec;
 final class AgentRunImpl implements AgentRun, Runnable {
 
     private static final Logger LOG = System.getLogger(AgentRunImpl.class.getName());
+    private static final Messages MSG = Messages.of(AgentRunImpl.class);
 
     private record BoundTool(ToolSpec spec, ToolProvider provider) {
     }
@@ -78,7 +80,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
         try {
             listener.onFinished(result);
         } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "Agent listener failed in onFinished", e);
+            LOG.log(Level.WARNING, MSG.get("agent.listener.failed"), e);
         }
     }
 
@@ -92,8 +94,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
 
             ModelProvider provider = service.modelProvider(providerId);
             if (provider == null) {
-                throw new IllegalStateException(
-                        "Model provider '" + providerId + "' is not available (its plugin is stopped or removed)");
+                throw new IllegalStateException(MSG.get("agent.provider.missing", providerId));
             }
             Map<String, BoundTool> tools = collectTools();
             ChatRequest chatRequest = new ChatRequest(request.model().modelId(), conversation,
@@ -130,14 +131,14 @@ final class AgentRunImpl implements AgentRun, Runnable {
             try {
                 specs = provider.tools();
             } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "Tool provider " + provider.id() + " failed to list its tools", e);
+                LOG.log(Level.WARNING, MSG.get("agent.tools.failed", provider.id()), e);
                 continue;
             }
             for (ToolSpec spec : specs) {
                 BoundTool existing = tools.putIfAbsent(spec.name(), new BoundTool(spec, provider));
                 if (existing != null) {
-                    LOG.log(Level.WARNING, "Tool ''{0}'' offered by both {1} and {2}; keeping the first",
-                            spec.name(), existing.provider().id(), provider.id());
+                    LOG.log(Level.WARNING, MSG.get("agent.tool.duplicate", spec.name(), existing.provider().id(),
+                            provider.id()));
                 }
             }
         }
@@ -256,8 +257,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
     void providerRemoved(ModelProvider provider) {
         CompletableFuture<ChatResult> future = pendingCall;
         if (future != null && currentProvider == provider) {
-            future.completeExceptionally(new IllegalStateException(
-                    "Model provider '" + provider.id() + "' was removed during the call"));
+            future.completeExceptionally(new IllegalStateException(MSG.get("agent.provider.removed", provider.id())));
         }
     }
 

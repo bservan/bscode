@@ -31,6 +31,7 @@ import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 import org.osgi.service.metatype.annotations.Designate;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.api.secret.SecretStore;
 import dev.bscode.audit.AuditCategories;
@@ -70,6 +71,7 @@ import io.modelcontextprotocol.spec.McpSchema;
 public class McpServerConnection implements ToolProvider {
 
     private static final Logger LOG = System.getLogger(McpServerConnection.class.getName());
+    private static final Messages MSG = Messages.of(McpServerConnection.class);
     private static final Duration STOP_GRACE = Duration.ofSeconds(3);
     private static final int MAX_TOOL_PAGES = 100;
     private static final int STDERR_LINES = 20;
@@ -96,7 +98,7 @@ public class McpServerConnection implements ToolProvider {
     }
 
     private volatile Catalog catalog = Catalog.EMPTY;
-    private volatile String status = "Not connected yet";
+    private volatile String status = MSG.get("mcp.status.not.connected");
     private volatile McpSyncClient client;
     private volatile ProcessHandle serverProcess;
     private volatile boolean connected;
@@ -141,7 +143,7 @@ public class McpServerConnection implements ToolProvider {
         try {
             log.record(detailKey == null ? event : event.with(detailKey, detail));
         } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "Audit log failed", e);
+            LOG.log(Level.WARNING, MSG.get("mcp.audit.failed"), e);
         }
     }
 
@@ -152,7 +154,7 @@ public class McpServerConnection implements ToolProvider {
         this.serverName = ToolNames.sanitize(config.name());
         this.clientVersion = context.getBundle().getVersion().toString();
         if (!config.enabled()) {
-            status = "Disabled in Settings";
+            status = MSG.get("mcp.status.disabled");
             return;
         }
         synchronized (lock) {
@@ -240,14 +242,15 @@ public class McpServerConnection implements ToolProvider {
             if (isClosed()) {
                 return; // deactivate() closes it
             }
-            status = "Connecting";
+            status = MSG.get("mcp.status.connecting");
             McpSchema.InitializeResult init = c.initialize();
             rememberProcess(transport);
             setTools(listAllTools(c));
             McpSchema.Implementation info = init.serverInfo();
-            status = "Connected to " + (info != null ? info.name() + " " + info.version() : "server");
+            status = info != null ? MSG.get("mcp.status.connected", info.name() + " " + info.version())
+                    : MSG.get("mcp.status.connected.unnamed");
             connected = true;
-            LOG.log(Level.INFO, "MCP server {0}: {1}, {2} tools", serverName, status, catalog.specs().size());
+            LOG.log(Level.INFO, MSG.get("mcp.log.connected", serverName, status, catalog.specs().size()));
             audit("connected", AuditEvent.Outcome.SUCCESS, "serverInfo",
                     info != null ? info.name() + " " + info.version() : "");
         } catch (Exception e) {
@@ -255,8 +258,8 @@ public class McpServerConnection implements ToolProvider {
             if (isClosed()) {
                 return;
             }
-            status = "Could not connect: " + message(e) + stderrSummary();
-            LOG.log(Level.WARNING, "MCP server " + serverName + ": " + status, e);
+            status = MSG.get("mcp.status.failed", message(e)) + stderrSummary();
+            LOG.log(Level.WARNING, MSG.get("mcp.log.status", serverName, status), e);
             audit("connect.failed", AuditEvent.Outcome.FAILURE, "error", message(e));
             shutDown(); // don't leave a half-started server running
         }
@@ -309,21 +312,20 @@ public class McpServerConnection implements ToolProvider {
                         .httpRequestCustomizer(tokenHeader())
                         .build();
             }
-            default -> throw new IllegalArgumentException("Unknown connection type: " + config.transport());
+            default -> throw new IllegalArgumentException(MSG.get("mcp.error.transport", config.transport()));
         };
     }
 
     private StdioClientTransport stdioTransport() throws Exception {
         List<String> words = CommandLine.forCurrentPlatform(CommandLine.split(config.command()));
         if (words.isEmpty()) {
-            throw new IllegalArgumentException("No command is set for this local server");
+            throw new IllegalArgumentException(MSG.get("mcp.error.no.command"));
         }
         Map<String, String> env = parseEnv(config.env());
         Optional<String> token = token();
         if (token.isPresent()) {
             if (config.tokenEnvVar().isBlank()) {
-                LOG.log(Level.WARNING, "MCP server {0}: an access token is set, but no token variable; "
-                        + "the token is not passed to the program", serverName);
+                LOG.log(Level.WARNING, MSG.get("mcp.log.token.unused", serverName));
             } else {
                 env.put(config.tokenEnvVar().strip(), token.get());
             }
@@ -358,7 +360,7 @@ public class McpServerConnection implements ToolProvider {
             }
             int eq = entry.indexOf('=');
             if (eq <= 0) {
-                throw new IllegalArgumentException("Environment entry must be NAME=value: " + entry);
+                throw new IllegalArgumentException(MSG.get("mcp.error.env", entry));
             }
             env.put(entry.substring(0, eq).strip(), entry.substring(eq + 1));
         }
@@ -368,11 +370,11 @@ public class McpServerConnection implements ToolProvider {
     private String requireUrl() {
         String url = config.url().strip();
         if (url.isEmpty()) {
-            throw new IllegalArgumentException("No URL is set for this remote server");
+            throw new IllegalArgumentException(MSG.get("mcp.error.no.url"));
         }
         URI uri = URI.create(url);
         if (!"http".equalsIgnoreCase(uri.getScheme()) && !"https".equalsIgnoreCase(uri.getScheme())) {
-            throw new IllegalArgumentException("The URL must start with http:// or https://");
+            throw new IllegalArgumentException(MSG.get("mcp.error.url.scheme"));
         }
         return url;
     }
@@ -382,7 +384,7 @@ public class McpServerConnection implements ToolProvider {
         try {
             return SecretRefs.resolve(config.token(), secretStore.get()).map(String::strip);
         } catch (Exception e) {
-            throw new IllegalStateException("Cannot read the access token: " + e.getMessage(), e);
+            throw new IllegalStateException(MSG.get("mcp.error.token", e.getMessage()), e);
         }
     }
 
@@ -415,7 +417,7 @@ public class McpServerConnection implements ToolProvider {
 
     private String stderrSummary() {
         synchronized (stderrTail) {
-            return stderrTail.isEmpty() ? "" : "\nServer output:\n" + String.join("\n", stderrTail);
+            return stderrTail.isEmpty() ? "" : "\n" + MSG.get("mcp.server.output") + "\n" + String.join("\n", stderrTail);
         }
     }
 

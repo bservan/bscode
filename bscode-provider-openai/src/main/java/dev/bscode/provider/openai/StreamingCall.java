@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.model.ChatListener;
 import dev.bscode.api.model.ChatMessage;
 import dev.bscode.api.model.ChatRequest;
@@ -30,6 +31,8 @@ import dev.bscode.api.tool.ToolSpec;
 
 /** One streamed POST /chat/completions call, parsed from server-sent events. */
 final class StreamingCall implements Runnable {
+
+    private static final Messages MSG = Messages.of(StreamingCall.class);
 
     /** Tool call pieces arrive spread over many events, keyed by index. */
     private static final class PartialToolCall {
@@ -114,7 +117,7 @@ final class StreamingCall implements Runnable {
             try (InputStream in = body) {
                 error = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
-            throw new IOException("Model server returned HTTP " + response.statusCode() + ": " + error);
+            throw new IOException(MSG.get("openai.chat.http", response.statusCode(), error));
         }
 
         StringBuilder text = new StringBuilder();

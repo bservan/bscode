@@ -12,6 +12,11 @@
   <name>bscode :: Process</name>
   <description>Starting local programs from a command line and stopping them with everything they started.</description>
 
+  <dependencies>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><type>test-jar</type><scope>test</scope></dependency>
+  </dependencies>
+
   <build>
     <plugins>
       <plugin><groupId>biz.aQute.bnd</groupId><artifactId>bnd-maven-plugin</artifactId></plugin>

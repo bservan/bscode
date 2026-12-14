@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.osgi.service.metatype.AttributeDefinition;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.ui.kit.Styles;
 import dev.bscode.ui.kit.ToggleSwitch;
@@ -24,6 +25,8 @@ import javafx.util.StringConverter;
 
 /** The form control for one Metatype attribute. FX thread only. */
 final class AttributeField {
+
+    private static final Messages MSG = Messages.of(AttributeField.class);
 
     /** What saving this field means for the keychain. */
     record SecretChange(String storeKey, String newSecret, String oldRefToDelete) {
@@ -93,15 +96,15 @@ final class AttributeField {
     private Node buildPassword(String keychainName, Runnable onEdit) {
         password = new PasswordField();
         password.setPromptText(SecretRefs.isSecretRef(original) || (!original.isEmpty() && !SecretRefs.isEnvRef(original))
-                ? "•••••••• (type to replace)"
-                : "Paste the secret, or env:NAME");
+                ? MSG.get("secret.prompt.replace")
+                : MSG.get("secret.prompt.new"));
         password.textProperty().addListener((o, a, b) -> {
             cleared = false;
             updateSecretStatus(keychainName);
             onEdit.run();
         });
         input = password;
-        Button clear = Ui.ghost("Clear");
+        Button clear = Ui.ghost(MSG.get("secret.clear"));
         clear.setOnAction(e -> {
             password.clear();
             cleared = true;
@@ -119,24 +122,25 @@ final class AttributeField {
         String text;
         boolean error = false;
         if (cleared) {
-            text = "Will be removed when you save.";
+            text = MSG.get("secret.status.removed");
         } else if (!typed.isEmpty()) {
             if (SecretRefs.isEnvRef(typed)) {
-                text = "Will be read from environment variable " + typed.substring(4) + ".";
+                text = MSG.get("secret.status.env.new", typed.substring(4));
             } else if (keychainName != null) {
-                text = "Will be stored in " + keychainName + ".";
+                text = MSG.get("secret.status.keychain.new", keychainName);
             } else {
-                text = "No keychain is available: use env:NAME instead.";
+                text = MSG.get("secret.status.no.keychain");
                 error = true;
             }
         } else if (original.isEmpty()) {
-            text = "Not set.";
+            text = MSG.get("secret.status.unset");
         } else if (SecretRefs.isSecretRef(original)) {
-            text = "Stored in the keychain" + (keychainName != null ? " (" + keychainName + ")." : ", which is not available now.");
+            text = keychainName != null ? MSG.get("secret.status.keychain", keychainName)
+                    : MSG.get("secret.status.keychain.gone");
         } else if (SecretRefs.isEnvRef(original)) {
-            text = "Read from environment variable " + original.substring(4) + ".";
+            text = MSG.get("secret.status.env", original.substring(4));
         } else {
-            text = "Stored in plain text in the .cfg file. Type it again to move it to the keychain.";
+            text = MSG.get("secret.status.plain");
             error = true;
         }
         secretStatus.setText(text);
@@ -163,13 +167,13 @@ final class AttributeField {
         if (isPassword()) {
             String typed = password.getText();
             if (!typed.isEmpty() && !SecretRefs.isEnvRef(typed) && !keychainAvailable) {
-                return ad.getName() + ": no keychain is available. Use env:NAME instead.";
+                return MSG.get("validate.no.keychain", ad.getName());
             }
             return null;
         }
         String value = value();
         if (value.isEmpty()) {
-            return required ? ad.getName() + " is required." : null;
+            return required ? MSG.get("validate.required", ad.getName()) : null;
         }
         String problem = ad.validate(value);
         return problem == null || problem.isEmpty() ? null : ad.getName() + ": " + problem;

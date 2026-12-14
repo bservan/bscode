@@ -15,6 +15,7 @@ import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Modified;
 import org.osgi.service.metatype.annotations.Designate;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.audit.AuditCategories;
 import dev.bscode.audit.AuditEvent;
 
@@ -25,6 +26,7 @@ import dev.bscode.audit.AuditEvent;
 public class JournalService {
 
     private static final Logger LOG = System.getLogger(JournalService.class.getName());
+    private static final Messages MSG = Messages.of(JournalService.class);
 
     private Journal journal;
 
@@ -40,10 +42,10 @@ public class JournalService {
             try {
                 List<String> problems = Journal.verify(dir);
                 if (!problems.isEmpty()) {
-                    LOG.log(Level.WARNING, "The audit log in {0} was changed or damaged: {1}", dir, problems);
+                    LOG.log(Level.WARNING, MSG.get("audit.damaged", dir, String.join("\n", problems)));
                 }
             } catch (IOException e) {
-                LOG.log(Level.WARNING, "Cannot check the audit log in " + dir, e);
+                LOG.log(Level.WARNING, MSG.get("audit.check.failed", dir), e);
             }
         });
     }
@@ -59,7 +61,7 @@ public class JournalService {
                 append("bscode-audit", AuditEvent.of(AuditCategories.AUDIT, "retention.deleted").with("file", file));
             }
         } catch (IOException e) {
-            LOG.log(Level.WARNING, "Cannot delete old audit files", e);
+            LOG.log(Level.WARNING, MSG.get("audit.retention.failed"), e);
         }
     }
 
@@ -73,7 +75,7 @@ public class JournalService {
         try {
             journal.append(source, event);
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.ERROR, "Cannot write to the audit log: " + event, e);
+            LOG.log(Level.ERROR, MSG.get("audit.write.failed", event), e);
         }
     }
 }

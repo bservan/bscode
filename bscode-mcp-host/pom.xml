@@ -13,6 +13,8 @@
   <description>Connects to MCP servers (stdio or HTTP) and offers their tools to the agent.</description>
 
   <dependencies>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><type>test-jar</type><scope>test</scope></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId></dependency>

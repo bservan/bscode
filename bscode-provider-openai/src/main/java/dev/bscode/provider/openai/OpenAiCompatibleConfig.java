@@ -4,26 +4,24 @@ import org.osgi.service.metatype.annotations.AttributeDefinition;
 import org.osgi.service.metatype.annotations.AttributeType;
 import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 
-@ObjectClassDefinition(
-        name = "OpenAI-compatible model provider",
-        description = "A model server that speaks the OpenAI chat completions API: OpenAI, Ollama, LM Studio, "
-                + "vLLM, llama.cpp server, or a gateway on your network. Create one configuration per server.")
+import dev.bscode.i18n.I18n;
+
+@ObjectClassDefinition(localization = I18n.LOCALIZATION, name = "%openai", description = "%openai.description")
 public @interface OpenAiCompatibleConfig {
 
-    @AttributeDefinition(name = "Provider id", description = "Unique id, e.g. ollama-local")
+    @AttributeDefinition(name = "%openai.id", description = "%openai.id.description")
     String providerId() default "ollama-local";
 
-    @AttributeDefinition(name = "Display name")
+    @AttributeDefinition(name = "%openai.name")
     String displayName() default "Ollama (local)";
 
-    @AttributeDefinition(name = "Base URL", description = "Up to and including /v1")
+    @AttributeDefinition(name = "%openai.url", description = "%openai.url.description")
     String baseUrl() default "http://localhost:11434/v1";
 
-    @AttributeDefinition(name = "API key", type = AttributeType.PASSWORD, required = false,
-            description = "Kept in the OS keychain (secret:<key>) or read from an environment variable "
-                    + "(env:<NAME>). Leave empty for local servers without authentication.")
+    @AttributeDefinition(name = "%openai.key", type = AttributeType.PASSWORD, required = false,
+            description = "%openai.key.description")
     String apiKey() default "";
 
-    @AttributeDefinition(name = "Request timeout (seconds)")
+    @AttributeDefinition(name = "%openai.timeout")
     int requestTimeoutSeconds() default 600;
 }

@@ -3,13 +3,13 @@ package dev.bscode.audit.internal;
 import org.osgi.service.metatype.annotations.AttributeDefinition;
 import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 
-@ObjectClassDefinition(name = "Audit log",
-        description = "A tamper-evident record of tool calls, secret access, settings and plugin changes, "
-                + "models and MCP servers used (in the data folder, audit/). Never contains secret values.")
+import dev.bscode.i18n.I18n;
+
+@ObjectClassDefinition(localization = I18n.LOCALIZATION, name = "%audit", description = "%audit.description")
 @interface AuditConfig {
 
     String PID = "dev.bscode.audit";
 
-    @AttributeDefinition(name = "Keep (days)", description = "Daily audit files older than this are deleted.")
+    @AttributeDefinition(name = "%audit.retention", description = "%audit.retention.description")
     int retentionDays() default 90;
 }

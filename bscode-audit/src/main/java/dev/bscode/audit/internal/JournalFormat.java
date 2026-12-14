@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.audit.AuditEvent;
 
 /**
@@ -25,6 +26,8 @@ import dev.bscode.audit.AuditEvent;
  * The hash covers the exact text, so verifying needs no JSON canonicalisation.
  */
 final class JournalFormat {
+
+    private static final Messages MSG = Messages.of(JournalFormat.class);
 
     static final String GENESIS = "0".repeat(64);
     static final int MAX_DETAIL_LENGTH = 2000;
@@ -68,12 +71,12 @@ final class JournalFormat {
     static Entry parse(String line) {
         int at = line.lastIndexOf(HASH_FIELD);
         if (at < 0 || !line.endsWith("\"}") || line.length() != at + HASH_FIELD.length() + 64 + 2) {
-            throw new IllegalArgumentException("no hash at the end of the line");
+            throw new IllegalArgumentException(MSG.get("audit.line.no.hash"));
         }
         String hash = line.substring(at + HASH_FIELD.length(), line.length() - 2);
         String body = line.substring(0, at) + "}";
         if (!sha256(body).equals(hash)) {
-            throw new IllegalArgumentException("the line does not match its hash (it was changed)");
+            throw new IllegalArgumentException(MSG.get("audit.line.changed"));
         }
         try {
             JsonNode n = JSON.readTree(body);
@@ -84,7 +87,7 @@ final class JournalFormat {
             return new Entry(n.path("seq").asLong(), Instant.parse(n.path("time").asText()),
                     n.path("source").asText(), event, n.path("prev").asText(), hash);
         } catch (JsonProcessingException | RuntimeException e) {
-            throw new IllegalArgumentException("not a journal entry: " + e.getMessage(), e);
+            throw new IllegalArgumentException(MSG.get("audit.line.invalid", e.getMessage()), e);
         }
     }
 

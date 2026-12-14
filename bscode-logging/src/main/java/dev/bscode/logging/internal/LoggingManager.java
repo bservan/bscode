@@ -19,6 +19,8 @@ import org.osgi.service.log.LogListener;
 import org.osgi.service.log.LogReaderService;
 import org.osgi.service.metatype.annotations.Designate;
 
+import dev.bscode.i18n.Messages;
+
 /**
  * Configures {@link LogBackend} from Settings → Logging, and routes java.util.logging (and so
  * System.Logger) and the OSGi Log Service into it. SLF4J reaches it through {@link BscodeSlf4jProvider}.
@@ -26,6 +28,8 @@ import org.osgi.service.metatype.annotations.Designate;
 @Component(immediate = true, configurationPid = LoggingConfig.PID, configurationPolicy = ConfigurationPolicy.OPTIONAL)
 @Designate(ocd = LoggingConfig.class)
 public class LoggingManager {
+
+    private static final Messages MSG = Messages.of(LoggingManager.class);
 
     private final LogBackend backend = LogBackend.INSTANCE;
     private final JulBridge jul = new JulBridge(backend);
@@ -57,11 +61,11 @@ public class LoggingManager {
         try {
             backend.configure(settings, logDir);
         } catch (IOException e) {
-            backend.log(Level.ERROR, LoggingManager.class.getName(), "Cannot open the log file in " + logDir, e);
+            backend.log(Level.ERROR, LoggingManager.class.getName(), MSG.get("logging.file.failed", logDir), e);
         }
         jul.applyLevels(settings);
         for (String bad : problems) {
-            backend.log(Level.WARN, LoggingManager.class.getName(), "Ignoring level setting: " + bad, null);
+            backend.log(Level.WARN, LoggingManager.class.getName(), MSG.get("logging.rule.ignored", bad), null);
         }
     }
 

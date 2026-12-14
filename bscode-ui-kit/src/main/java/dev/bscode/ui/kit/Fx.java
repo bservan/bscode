@@ -1,5 +1,6 @@
 package dev.bscode.ui.kit;
 
+import dev.bscode.i18n.Messages;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.util.concurrent.CountDownLatch;
@@ -9,6 +10,8 @@ import javafx.application.Platform;
 
 /** JavaFX threading helpers that are safe in a hot-swapping OSGi runtime. */
 public final class Fx {
+
+    private static final Messages MSG = Messages.of(Fx.class);
 
     private static final Logger LOG = System.getLogger(Fx.class.getName());
 
@@ -62,7 +65,7 @@ public final class Fx {
         });
         try {
             if (!done.await(5, TimeUnit.SECONDS)) {
-                LOG.log(Level.WARNING, "FX thread did not respond within 5 seconds");
+                LOG.log(Level.WARNING, MSG.get("fx.timeout", 5));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

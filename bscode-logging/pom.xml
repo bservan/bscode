@@ -14,6 +14,8 @@
     OSGi Log Service, written to the console and rolling files.</description>
 
   <dependencies>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><type>test-jar</type><scope>test</scope></dependency>
     <!-- Its packages are exported from this bundle together with our provider (see bnd below). -->
     <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.log</artifactId><scope>provided</scope></dependency>

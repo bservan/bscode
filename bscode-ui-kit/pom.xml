@@ -13,6 +13,8 @@
   <description>Base UI components, icons and the theme system shared by every UI bundle.</description>
 
   <dependencies>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><type>test-jar</type><scope>test</scope></dependency>
     <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.metatype</artifactId></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.cm</artifactId></dependency>

@@ -1,5 +1,6 @@
 package dev.bscode.ui.kit.internal;
 
+import dev.bscode.i18n.Messages;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.util.ArrayList;
@@ -43,6 +44,8 @@ import javafx.stage.Window;
  */
 @Component(configurationPid = Appearance.PID, configurationPolicy = ConfigurationPolicy.OPTIONAL)
 public class ThemeManager implements ThemeService {
+
+    private static final Messages MSG = Messages.of(ThemeManager.class);
 
     private static final Logger LOG = System.getLogger(ThemeManager.class.getName());
 
@@ -204,7 +207,7 @@ public class ThemeManager implements ThemeService {
                 props.put(Appearance.THEME, themeIdOrSystem);
                 config.update(props);
             } catch (Exception e) {
-                LOG.log(Level.WARNING, "Could not save the theme selection", e);
+                LOG.log(Level.WARNING, MSG.get("theme.save.failed"), e);
             }
         });
     }
@@ -250,7 +253,7 @@ public class ThemeManager implements ThemeService {
                     try {
                         listener.accept(theme);
                     } catch (RuntimeException e) {
-                        LOG.log(Level.WARNING, "Theme listener failed", e);
+                        LOG.log(Level.WARNING, MSG.get("theme.listener.failed"), e);
                     }
                 }
             }

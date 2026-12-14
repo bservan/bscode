@@ -12,20 +12,33 @@
 
   <modules>
     <module>bscode-api</module>
+    <module>bscode-i18n</module>
+    <module>bscode-i18n-i18n</module>
     <module>bscode-logging</module>
+    <module>bscode-logging-i18n</module>
     <module>bscode-audit-api</module>
     <module>bscode-audit</module>
+    <module>bscode-audit-i18n</module>
     <module>bscode-ui-kit</module>
+    <module>bscode-ui-kit-i18n</module>
     <module>bscode-core-agent</module>
+    <module>bscode-core-agent-i18n</module>
     <module>bscode-provider-openai</module>
+    <module>bscode-provider-openai-i18n</module>
     <module>bscode-tools-basic</module>
     <module>bscode-process</module>
+    <module>bscode-process-i18n</module>
     <module>bscode-mcp-json</module>
     <module>bscode-mcp-host</module>
+    <module>bscode-mcp-host-i18n</module>
     <module>bscode-ui-shell</module>
+    <module>bscode-ui-shell-i18n</module>
     <module>bscode-ui-chat</module>
+    <module>bscode-ui-chat-i18n</module>
     <module>bscode-secret-keychain</module>
+    <module>bscode-secret-keychain-i18n</module>
     <module>bscode-ui-settings</module>
+    <module>bscode-ui-settings-i18n</module>
     <module>bscode-launcher</module>
     <module>bscode-dist</module>
   </modules>
@@ -67,7 +80,21 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><version>${project.version}</version><type>test-jar</type><scope>test</scope></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-secret-keychain-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-settings-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-openai-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId><version>${project.version}</version></dependency>

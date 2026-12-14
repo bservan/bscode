@@ -1,5 +1,6 @@
 package dev.bscode.ui.settings;
 
+import java.text.Collator;
 import java.io.IOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
@@ -32,6 +33,8 @@ import org.osgi.service.metatype.MetaTypeInformation;
 import org.osgi.service.metatype.MetaTypeService;
 import org.osgi.service.metatype.ObjectClassDefinition;
 
+import dev.bscode.i18n.I18n;
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.secret.SecretStore;
 import dev.bscode.api.ui.UiContribution;
 import dev.bscode.ui.kit.Icons;
@@ -43,6 +46,8 @@ import javafx.scene.Node;
  */
 @Component(service = { UiContribution.class, ConfigurationListener.class })
 public class SettingsPage implements UiContribution, ConfigurationListener {
+
+    private static final Messages MSG = Messages.of(SettingsPage.class);
 
     private static final Logger LOG = System.getLogger(SettingsPage.class.getName());
 
@@ -121,7 +126,7 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
             try {
                 info = metaType.getMetaTypeInformation(bundle);
             } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "Could not read Metatype of " + bundle.getSymbolicName(), e);
+                LOG.log(Level.WARNING, MSG.get("settings.metatype.failed", bundle.getSymbolicName()), e);
                 continue;
             }
             if (info == null) {
@@ -135,7 +140,8 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
                 add(sections, info, pid, true, bundleName);
             }
         }
-        sections.sort(Comparator.comparing(s -> s.ocd().getName()));
+        Collator collator = Collator.getInstance(I18n.locale()); // e.g. "Ö" next to "O" in Turkish and German
+        sections.sort(Comparator.comparing(s -> s.ocd().getName(), collator));
         return sections;
     }
 
@@ -144,7 +150,8 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
         if (!pid.startsWith(PID_PREFIX)) {
             return;
         }
-        ObjectClassDefinition ocd = info.getObjectClassDefinition(pid, null);
+        // Felix Metatype reads OSGI-INF/l10n/bundle_<language>.properties, from the bundle or its -i18n fragment.
+        ObjectClassDefinition ocd = info.getObjectClassDefinition(pid, I18n.locale().toString());
         if (ocd != null) {
             sections.add(new ConfigSection(pid, factory, ocd, bundleName));
         }
@@ -174,7 +181,7 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
                 result.put(name != null ? name : config.getPid(), values);
             }
         } catch (IOException | InvalidSyntaxException e) {
-            LOG.log(Level.WARNING, "Could not list configurations for " + section.pid(), e);
+            LOG.log(Level.WARNING, MSG.get("settings.list.failed", section.pid()), e);
         }
         return result;
     }
@@ -196,7 +203,7 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
 
     @Override
     public String title() {
-        return "Settings";
+        return MSG.get("settings.title");
     }
 
     @Override

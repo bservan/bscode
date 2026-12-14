@@ -3,6 +3,7 @@ package dev.bscode.secret.keychain;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import dev.bscode.i18n.Messages;
 import dev.bscode.api.secret.SecretStore;
 import dev.bscode.api.secret.SecretStoreException;
 import dev.bscode.audit.AuditCategories;
@@ -13,6 +14,8 @@ import dev.bscode.audit.AuditEvent;
  * with the key and the bundle that asked. Never the secret.
  */
 final class AuditedSecretStore implements SecretStore {
+
+    private static final Messages MSG = Messages.of(AuditedSecretStore.class);
 
     private final KeychainBackend backend;
     private final String client;
@@ -38,7 +41,7 @@ final class AuditedSecretStore implements SecretStore {
             return secret;
         } catch (Exception e) {
             record("read", key, AuditEvent.Outcome.FAILURE, e.toString());
-            throw new SecretStoreException("Could not read secret '" + key + "': " + e.getMessage(), e);
+            throw new SecretStoreException(MSG.get("secret.read.failed", key, e.getMessage()), e);
         }
     }
 
@@ -53,7 +56,7 @@ final class AuditedSecretStore implements SecretStore {
             record("write", key, AuditEvent.Outcome.SUCCESS, null);
         } catch (Exception e) {
             record("write", key, AuditEvent.Outcome.FAILURE, e.toString());
-            throw new SecretStoreException("Could not store secret '" + key + "': " + e.getMessage(), e);
+            throw new SecretStoreException(MSG.get("secret.write.failed", key, e.getMessage()), e);
         }
     }
 
@@ -65,7 +68,7 @@ final class AuditedSecretStore implements SecretStore {
             record("delete", key, AuditEvent.Outcome.SUCCESS, null);
         } catch (Exception e) {
             record("delete", key, AuditEvent.Outcome.FAILURE, e.toString());
-            throw new SecretStoreException("Could not delete secret '" + key + "': " + e.getMessage(), e);
+            throw new SecretStoreException(MSG.get("secret.delete.failed", key, e.getMessage()), e);
         }
     }
 
