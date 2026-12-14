@@ -29,8 +29,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   setting), plus seven accent colors and four text sizes. Changes apply immediately. Plugins can add
   their own themes.
 - Redesigned main window, chat page (message bubbles, tool cards, suggested prompts) and settings page.
-- Unit tests (JUnit 6) for the API, the agent loop, the OpenAI-compatible provider, settings files and
-  themes.
+- MCP host plugin (`bscode-mcp-host`): connects to MCP servers and offers their tools to the agent. Local
+  programs (stdio) and remote servers (Streamable HTTP, legacy HTTP+SSE); access tokens from the
+  keychain, sent as a header or passed in an environment variable. Tools are named `<server>__<tool>`
+  and need approval unless you trust the server's read-only marks. Tools the server adds later
+  appear without a restart. Changing a server's settings or stopping the plugin stops the server and
+  every process it started. Built on the MCP Java SDK 2.2.1, which is embedded in the plugin.
+- Unit tests (JUnit 6) for the API, the agent loop, the OpenAI-compatible provider, settings files,
+  themes and the MCP host.
 - API baselining in the build: once a release exists, changing an API without the matching version
   bump fails the build.
 

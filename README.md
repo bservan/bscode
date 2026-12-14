@@ -44,6 +44,7 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 |---|---|---|
 | `bscode-api` | core bundle | Service interfaces: `model`, `tool`, `agent`, `ui`, `secret`. Each package is semantically versioned. |
 | `bscode-ui-kit` | core bundle | UI components (buttons, text styles, cards, badges, icons, switch, dialogs) and the theme system |
+| `bscode-mcp-host` | plugin | Connects to MCP servers (local programs over stdio, remote servers over HTTP) and offers their tools to the agent |
 | `bscode-core-agent` | core bundle | `AgentService`: the model → tools → model loop, approvals, cancellation |
 | `bscode-ui-shell` | core bundle | Main window; shows every `UiContribution` service in the navigation |
 | `bscode-ui-chat` | core bundle | Chat page and the tool-approval dialog |
@@ -64,6 +65,20 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 5. Embed third-party SDKs privately in a plugin unless they are shared library bundles (e.g. Jackson).
 6. Describe settings with Metatype annotations; secrets are `PASSWORD` attributes holding a reference.
 7. Build UI from `bscode-ui-kit` components and style classes; never hard-code colors.
+
+## MCP servers
+
+Add a server in Settings → MCP server, or put a file `conf/dev.bscode.mcp.server-<name>.cfg` (see the
+`.example` file in `conf/`):
+
+- **Local program (stdio):** a command line such as `npx -y @modelcontextprotocol/server-everything`.
+  A token can be passed in an environment variable (`tokenEnvVar`). Stopping the server also stops
+  every process it started.
+- **Remote server:** a URL using Streamable HTTP (or the legacy HTTP+SSE). The token is sent as
+  `Authorization: Bearer …` or in another header (`tokenHeader`).
+
+Tokens are kept in the keychain (or come from `env:NAME`). Tools appear as `<name>__<tool>`. By default
+every MCP tool call needs approval; you can let tools the server marks read-only run without asking.
 
 ## Themes
 

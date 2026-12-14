@@ -32,6 +32,10 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - Never block the FX thread; `listModels()`, `chat()`, `ToolProvider.invoke()` run off it.
   Use `dev.bscode.ui.kit.Fx`: `startToolkit()` (idempotent), `run(...)`, and `runAndWait(...)` in
   `@Deactivate` (runs directly when already on the FX thread, e.g. a bundle stopped from the UI).
+- **Third-party libraries a plugin alone needs are embedded in it** (bnd `-includeresource …;lib:=true`,
+  i.e. `Bundle-ClassPath`), not deployed to `bundles/`: e.g. `bscode-mcp-host` embeds the MCP SDK,
+  Reactor and SLF4J. Exclude them (`<exclusions>*`) on the plugin's dependency in `bscode-dist`.
+  Libraries shared by many bundles (Jackson) stay in `bundles/`.
 - Avoid DS reference cycles: a component must not both consume `AgentService` and provide a service
   `AgentService` consumes. (`ApprovalDialog` is separate from `ChatPage` for this reason.)
 - Tools that are not `READ_ONLY` need user approval via `ApprovalHandler`; with no handler they are denied.
@@ -85,6 +89,17 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   `bundle:` URL handler and is regenerated on every theme change.
 - Appearance settings come from a `MetaTypeProvider` service (`metatype.pid` property), not annotations,
   because the theme list changes with plugins. Felix Metatype merges it into the bundle's information.
+- MCP Java SDK (2.2.x): use the classic `io.modelcontextprotocol.client` API. The `modern.client`
+  package speaks only protocol 2026-07-28 (no initialize handshake, no fallback), which most servers
+  don't support yet. Pass the JSON mapper and schema validator explicitly (`Jackson2JsonMapper`,
+  `AcceptingSchemaValidator`): the SDK's defaults use ServiceLoader, and `mcp-json-jackson2` pulls in
+  networknt's validator with YAML and more.
+- `slf4j-api` 2.x **requires** an OSGi Service Loader Mediator (SPI Fly) to resolve. That is why the MCP
+  SDK and SLF4J (+ `slf4j-jdk14`, so its logs go to java.util.logging) are embedded in one class space.
+- The SDK's stdio transport destroys only the process it started; servers run through npx/uvx/docker
+  live in child processes. `ProcessTree` lists the descendants *before* closing (afterwards they are
+  re-parented) and stops them all. It reads the SDK's private `process` field (embedded, so the
+  version is fixed; a test fails if the field moves).
 - "System" theme reads the OS light/dark preference once (gsettings / `defaults` / registry):
   JavaFX 21 has no live color-scheme API (that needs JavaFX 22+).
 
@@ -98,6 +113,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     back to the declared defaults.
   - `bscode-ui-settings`: `ConfFiles` output is read back with FileInstall's own parser
     (`TypedProperties`, test dependency on the FileInstall jar).
+  - `bscode-mcp-host`: a real SDK MCP server (`TestMcpServer`) in a child JVM over stdio, which starts a
+    helper process like npx does (tool calls, approvals, token/env/folder, tool-list changes, the whole
+    process tree stopped); a JDK `HttpServer` as a Streamable HTTP server (Bearer token).
   - `bscode-ui-kit`: themes, stylesheet rules (no `#hex` colors in `base.css`, every `-bs-*` color it
     uses is defined), WCAG contrast of every built-in theme and accent.
   - Not unit-tested: JavaFX views, keychain backends, the launcher; test those by hand as below.
@@ -105,8 +123,12 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - For manual end-to-end tests, run `python3 dev/fake-openai-server.py 18080 /tmp/requests.log`
   and add `conf/dev.bscode.provider.openai-fake.cfg` (in the built app) with
   `providerId=fake`, `displayName=Fake server`, `baseUrl=http://127.0.0.1:18080/v1`.
-  The fake server always asks for `get_current_time`, then answers with the tool result,
-  and logs every request (check the `tools` array to verify hot-swap).
+  The fake server always asks for `get_current_time` (or, for a message `/call <tool> <json>`, that tool),
+  then answers with the tool result, and logs every request (check the `tools` array to verify hot-swap).
+- MCP without downloading anything: run the test server from the build as a stdio server
+  (`command="<java>" -cp "<mcp-host test classpath>" dev.bscode.mcp.host.TestMcpServer`; the classpath comes
+  from `mvn dependency:build-classpath -pl bscode-mcp-host -Dmdep.includeScope=test` plus `target/classes`
+  and `target/test-classes`). Ask the user before running servers from npm/PyPI (`npx -y`, `uvx`).
 - Set `BSCODE_JAVA_OPTS=-Dbscode.data=<tmp dir>` to keep test runs out of `~/.bscode`.
 - Tests that store secrets write to the real OS keychain (service `bscode`). Clean up afterwards:
   `secret-tool search --all service bscode` should list nothing.
@@ -116,7 +138,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 1. ~~Settings page with Metatype forms + keychain secrets~~ (done 2026-12-14; macOS/Windows keychains untested;
    multi-value attributes are shown as one comma-separated text field).
 2. ~~UI kit + themes (light, dark, Nord, Solarized Light, High Contrast; accent; text size)~~ (done 2026-12-14).
-3. `mcp.host` bundle (MCP Java SDK): one `ToolProvider` per configured MCP server; then GitLab/Jira/Confluence.
+3. ~~`mcp.host` bundle (MCP Java SDK): one `ToolProvider` per configured MCP server~~ (done 2026-12-15; stdio,
+   Streamable HTTP, legacy SSE; Windows untested; no OAuth yet, tokens only). Next: ready-made GitLab/Jira/
+   Confluence entries, "always allow" in the approval dialog, connection status visible in the UI.
 4. Conversation storage (SQLite).
 5. Markdown and code blocks rendered as JavaFX nodes; selectable message text.
 6. Plugin manager page + remote repository with signed bundles.
