@@ -32,8 +32,16 @@ final class ConfFiles {
     private final Path dir;
 
     ConfFiles(BundleContext context) {
+        this(dirOf(context));
+    }
+
+    ConfFiles(Path dir) {
+        this.dir = dir;
+    }
+
+    private static Path dirOf(BundleContext context) {
         String watched = context.getProperty("felix.fileinstall.dir");
-        this.dir = watched != null ? Path.of(watched) : Path.of(context.getProperty("bscode.home"), "conf");
+        return watched != null ? Path.of(watched) : Path.of(context.getProperty("bscode.home"), "conf");
     }
 
     Path dir() {

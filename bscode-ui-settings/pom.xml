@@ -17,6 +17,8 @@
     <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.metatype</artifactId></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.cm</artifactId></dependency>
+    <!-- Tests read the written .cfg files with FileInstall's own parser. -->
+    <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.fileinstall</artifactId><scope>test</scope></dependency>
   </dependencies>
 
   <build>
