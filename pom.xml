@@ -43,6 +43,8 @@
     <module>bscode-provider-qwen-i18n</module>
     <module>bscode-provider-gemini</module>
     <module>bscode-provider-gemini-i18n</module>
+    <module>bscode-provider-anthropic</module>
+    <module>bscode-provider-anthropic-i18n</module>
     <module>bscode-tools-basic</module>
     <module>bscode-net-api</module>
     <module>bscode-net</module>
@@ -120,6 +122,8 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-qwen-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-gemini</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-gemini-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-anthropic</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-anthropic-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId><version>${project.version}</version></dependency>
