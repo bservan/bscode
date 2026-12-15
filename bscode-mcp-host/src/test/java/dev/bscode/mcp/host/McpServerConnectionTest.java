@@ -30,6 +30,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpServer;
 
+import dev.bscode.connection.ConnectionStatus;
 import dev.bscode.api.tool.RiskLevel;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolResult;
@@ -76,14 +77,17 @@ class McpServerConnectionTest {
         }
     }
 
+    private final TestNetwork network = new TestNetwork();
+
     private McpServerConnection start(Map<String, Object> values) {
         McpServerConnection connection = new McpServerConnection();
+        connection.network = network;
         // what DS injects in the app
         connection.jsonMapperSupplier = new dev.bscode.mcp.json.Jackson2McpJsonMapperSupplier();
         connection.schemaValidatorSupplier =
                 new dev.bscode.mcp.json.NonValidatingSchemaValidatorSupplier(connection.jsonMapperSupplier);
         connection.setAuditLog(audit::add);
-        connection.activate(config(values), bundleContext());
+        connection.start(config(values), bundleContext());
         started.add(connection);
         return connection;
     }
@@ -109,9 +113,9 @@ class McpServerConnectionTest {
     }
 
     private static void awaitConnected(McpServerConnection c) throws InterruptedException {
-        await("connection (status: " + c.status() + ")",
-                () -> !c.tools().isEmpty() || c.status().startsWith("Could not"));
-        assertTrue(c.status().startsWith("Connected"), c.status());
+        await("connection (status: " + c.statusText() + ")",
+                () -> !c.tools().isEmpty() || c.statusText().startsWith("Could not"));
+        assertTrue(c.statusText().startsWith("Connected"), c.statusText());
     }
 
     private static ToolSpec spec(McpServerConnection c, String name) {
@@ -130,12 +134,19 @@ class McpServerConnectionTest {
         McpServerConnection c = start(stdioServer());
         awaitConnected(c);
 
-        assertEquals("Connected to test-server 1.2.3", c.status());
+        assertEquals("Connected to test-server 1.2.3", c.statusText());
         assertEquals("mcp:test", c.id());
         ToolSpec echo = spec(c, "test__echo");
         assertTrue(echo.description().startsWith("Repeats the text"));
         assertTrue(echo.inputSchema().contains("\"text\""));
         assertEquals(new ToolResult("hi there", false), call(c, "test__echo", "{\"text\":\"hi there\"}"));
+
+        assertEquals(ConnectionStatus.State.CONNECTED, c.status().state());
+        assertTrue(c.status().resources().contains("echo"), c.status().resources().toString());
+        assertTrue(c.target().contains(TestMcpServer.class.getName()));
+        ConnectionStatus pinged = c.check();
+        assertEquals(ConnectionStatus.State.CONNECTED, pinged.state());
+        assertTrue(pinged.latency() != null);
     }
 
     @Test
@@ -174,10 +185,12 @@ class McpServerConnectionTest {
         values.put("tokenEnvVar", "MCP_TEST_TOKEN");
         values.put("env", new String[] {"PLAIN=a=b"});
         values.put("workingDirectory", dir.toString());
+        // Settings → Network's proxy variables reach the program; its own variables win.
+        network.environment = Map.of("PLAIN", "from-network", "HTTPS_PROXY", "http://proxy.test:3128");
         McpServerConnection c = start(values);
         awaitConnected(c);
 
-        assertEquals("token-123|a=b|" + dir.toRealPath(), call(c, "test__env", "{}").content());
+        assertEquals("token-123|a=b|http://proxy.test:3128|" + dir.toRealPath(), call(c, "test__env", "{}").content());
     }
 
     @Test
@@ -221,12 +234,18 @@ class McpServerConnectionTest {
         values.put("timeoutSeconds", 5);
         McpServerConnection c = start(values);
 
-        await("failure", () -> c.status().startsWith("Could not"));
+        await("failure", () -> c.statusText().startsWith("Could not"));
 
-        assertTrue(c.status().contains("no.such.MainClass"), c.status());
+        assertTrue(c.statusText().contains("no.such.MainClass"), c.statusText());
+        assertEquals(ConnectionStatus.State.FAILED, c.status().state());
+        assertEquals(c.statusText(), c.status().message());
         await("audit", () -> !audit.isEmpty());
         assertEquals(List.of("connect.failed:FAILURE"), auditActions());
         assertTrue(c.tools().isEmpty());
+
+        // Test on the Connections page: one more attempt, waited for.
+        assertEquals(ConnectionStatus.State.FAILED, c.check().state());
+        assertEquals(List.of("connect.failed:FAILURE", "connect.failed:FAILURE"), auditActions());
     }
 
     @Test
@@ -236,10 +255,10 @@ class McpServerConnectionTest {
         McpServerConnection stdio = start(values);
         McpServerConnection http = start(Map.of("transport", "http"));
 
-        await("failures", () -> stdio.status().startsWith("Could not") && http.status().startsWith("Could not"));
+        await("failures", () -> stdio.statusText().startsWith("Could not") && http.statusText().startsWith("Could not"));
 
-        assertTrue(stdio.status().contains("No command"), stdio.status());
-        assertTrue(http.status().contains("No URL"), http.status());
+        assertTrue(stdio.statusText().contains("No command"), stdio.statusText());
+        assertTrue(http.statusText().contains("No URL"), http.statusText());
     }
 
     @Test
@@ -248,8 +267,10 @@ class McpServerConnectionTest {
         values.put("enabled", false);
         McpServerConnection c = start(values);
 
-        assertEquals("Disabled in Settings", c.status());
+        assertEquals("Disabled in Settings", c.statusText());
         assertTrue(c.tools().isEmpty());
+        assertEquals(ConnectionStatus.State.DISABLED, c.status().state());
+        assertEquals(ConnectionStatus.State.DISABLED, c.check().state());
     }
 
     // ---- Streamable HTTP ------------------------------------------------------------------------
@@ -307,7 +328,7 @@ class McpServerConnectionTest {
             McpServerConnection c = start(values);
             awaitConnected(c);
 
-            assertEquals("Connected to fake-http 0.1", c.status());
+            assertEquals("Connected to fake-http 0.1", c.statusText());
             assertEquals(new ToolResult("hello bob", false), call(c, "web__hello", "{\"who\":\"bob\"}"));
             assertFalse(authorization.isEmpty());
             assertTrue(authorization.stream().allMatch("Bearer tok-9"::equals), authorization.toString());

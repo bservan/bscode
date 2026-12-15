@@ -37,6 +37,7 @@ import dev.bscode.i18n.I18n;
 import dev.bscode.i18n.Messages;
 import dev.bscode.ui.kit.Texts;
 import dev.bscode.api.secret.SecretStore;
+import dev.bscode.api.ui.Pages;
 import dev.bscode.api.ui.UiContribution;
 import dev.bscode.ui.kit.Icons;
 import javafx.application.Platform;
@@ -205,7 +206,7 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
 
     @Override
     public String id() {
-        return "settings";
+        return Pages.SETTINGS;
     }
 
     @Override
@@ -256,6 +257,23 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
                 }
             });
         }
+    }
+
+    @Override
+    public void open(Map<String, String> arguments) {
+        SettingsView v = view;
+        if (v == null) {
+            return;
+        }
+        String pid = arguments.get(Pages.PID);
+        String config = arguments.get(Pages.CONFIG);
+        boolean add = Pages.ADD.equals(arguments.get(Pages.ACTION));
+        // After the view's first load of the sections, which it posts to the FX thread.
+        Platform.runLater(() -> {
+            if (view == v) {
+                v.open(pid, config, add);
+            }
+        });
     }
 
     @Override

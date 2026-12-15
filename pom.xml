@@ -32,6 +32,10 @@
     <module>bscode-provider-openai</module>
     <module>bscode-provider-openai-i18n</module>
     <module>bscode-tools-basic</module>
+    <module>bscode-net-api</module>
+    <module>bscode-net</module>
+    <module>bscode-net-i18n</module>
+    <module>bscode-connection-api</module>
     <module>bscode-process</module>
     <module>bscode-process-i18n</module>
     <module>bscode-mcp-json</module>
@@ -45,6 +49,8 @@
     <module>bscode-secret-keychain-i18n</module>
     <module>bscode-ui-settings</module>
     <module>bscode-ui-settings-i18n</module>
+    <module>bscode-ui-connections</module>
+    <module>bscode-ui-connections-i18n</module>
     <module>bscode-launcher</module>
     <module>bscode-dist</module>
   </modules>
@@ -104,6 +110,12 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-connections</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-connections-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-jdbc</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-jdbc-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-sqlite</artifactId><version>${project.version}</version></dependency>

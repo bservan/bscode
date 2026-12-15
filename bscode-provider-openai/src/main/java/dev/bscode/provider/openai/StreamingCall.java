@@ -1,9 +1,7 @@
 package dev.bscode.provider.openai;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -21,6 +19,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.bscode.i18n.Messages;
+import dev.bscode.net.http.HttpStatusException;
+import dev.bscode.net.http.Retries;
+import dev.bscode.net.http.RetryPolicy;
+import dev.bscode.net.http.ServerSentEvents;
 import dev.bscode.api.model.ChatListener;
 import dev.bscode.api.model.ChatMessage;
 import dev.bscode.api.model.ChatRequest;
@@ -67,6 +69,9 @@ final class StreamingCall implements Runnable {
                 listener.onComplete(result);
             }
         } catch (Throwable t) {
+            if (!cancelled) {
+                provider.chatFailed(t);
+            }
             fail(cancelled ? new CancellationException("Cancelled") : t);
         } finally {
             thread = null;
@@ -106,7 +111,9 @@ final class StreamingCall implements Runnable {
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(requestBody(json))))
                 .build();
 
-        HttpResponse<InputStream> response = provider.http().send(httpRequest, HttpResponse.BodyHandlers.ofInputStream());
+        // Retried only while the server is busy or unreachable: nothing has streamed yet.
+        HttpResponse<InputStream> response = Retries.send(provider.http(), httpRequest,
+                HttpResponse.BodyHandlers.ofInputStream(), RetryPolicy.DEFAULT, () -> cancelled, Thread::sleep);
         body = response.body();
         if (cancelled) {
             body.close();
@@ -117,28 +124,29 @@ final class StreamingCall implements Runnable {
             try (InputStream in = body) {
                 error = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
-            throw new IOException(MSG.get("openai.chat.http", response.statusCode(), error));
+            throw new HttpStatusException(response.statusCode(),
+                    MSG.get("openai.chat.http", response.statusCode(), OpenAiCompatibleProvider.shorten(error)), error);
         }
+        provider.chatSucceeded();
 
         StringBuilder text = new StringBuilder();
         TreeMap<Integer, PartialToolCall> toolCalls = new TreeMap<>();
-        String finishReason = null;
 
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (!line.startsWith("data:")) {
-                    continue; // blank separators, comments, "event:" lines
-                }
-                String data = line.substring(5).trim();
+        String[] finish = new String[1];
+        try (InputStream in = body) {
+            ServerSentEvents.read(in, event -> {
+                String data = event.data().strip();
                 if (data.equals("[DONE]")) {
-                    break;
+                    return false;
                 }
-                JsonNode event = json.readTree(data);
-                if (event.has("error")) {
-                    throw new IOException("Model server error: " + event.get("error"));
+                if (data.isEmpty()) {
+                    return true;
                 }
-                JsonNode choice = event.path("choices").path(0);
+                JsonNode chunk = json.readTree(data);
+                if (chunk.has("error")) {
+                    throw new IOException("Model server error: " + chunk.get("error"));
+                }
+                JsonNode choice = chunk.path("choices").path(0);
                 JsonNode delta = choice.path("delta");
 
                 String content = delta.path("content").asText("");
@@ -161,10 +169,12 @@ final class StreamingCall implements Runnable {
                     }
                 }
                 if (choice.hasNonNull("finish_reason")) {
-                    finishReason = choice.get("finish_reason").asText();
+                    finish[0] = choice.get("finish_reason").asText();
                 }
-            }
+                return true;
+            });
         }
+        String finishReason = finish[0];
 
         List<ToolCall> calls = new ArrayList<>();
         toolCalls.forEach((index, p) -> calls.add(new ToolCall(

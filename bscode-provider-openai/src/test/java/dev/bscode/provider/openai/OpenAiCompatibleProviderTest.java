@@ -45,6 +45,7 @@ import dev.bscode.api.secret.SecretStore;
 import dev.bscode.api.tool.RiskLevel;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolSpec;
+import dev.bscode.connection.ConnectionStatus;
 
 /** Runs the provider against a local HTTP server that plays an OpenAI-compatible model server. */
 @Timeout(value = 10, unit = TimeUnit.SECONDS)
@@ -117,10 +118,11 @@ class OpenAiCompatibleProviderTest {
         values.put("baseUrl", baseUrl());
         values.put("apiKey", apiKey);
         provider = new OpenAiCompatibleProvider();
+        provider.network = new DirectNetwork();
         if (store != null) {
             provider.setSecretStore(store);
         }
-        provider.activate(config(values));
+        provider.start(config(values));
         return provider;
     }
 
@@ -472,5 +474,49 @@ class OpenAiCompatibleProviderTest {
         IOException e = assertThrows(IOException.class, () -> provider(null, null).listModels());
 
         assertTrue(e.getMessage().contains("500"));
+        assertEquals(3, received.size(), "a failing server is tried twice more");
+    }
+
+    @Test
+    void theConnectionStatusFollowsChecksAndChats() throws Exception {
+        OpenAiCompatibleProvider p = provider(null, null);
+        assertEquals(ConnectionStatus.State.UNKNOWN, p.status().state());
+        assertEquals(baseUrl() + "/", p.target());
+
+        handler = (ex, body) -> plain(ex, 200, "{\"data\":[{\"id\":\"b\"},{\"id\":\"a\"}]}");
+        ConnectionStatus ok = p.check();
+        assertEquals(ConnectionStatus.State.CONNECTED, ok.state());
+        assertEquals(List.of("a", "b"), ok.resources());
+        assertTrue(ok.latency() != null && ok.checked() != null);
+
+        handler = (ex, body) -> plain(ex, 401, "{\"error\":\"bad key\"}");
+        assertEquals(ConnectionStatus.State.AUTH_FAILED, p.check().state());
+        assertEquals(1 + 1, received.size(), "401 is not retried");
+
+        handler = (ex, body) -> sse(ex, textDelta("hi"), finish("stop"), "[DONE]");
+        Collector c = new Collector();
+        p.chat(ask("x"), c);
+        c.done.get(5, TimeUnit.SECONDS);
+        assertEquals(ConnectionStatus.State.CONNECTED, p.status().state(), "a chat that worked");
+
+        server.stop(0);
+        assertEquals(ConnectionStatus.State.UNREACHABLE, p.check().state());
+    }
+
+    @Test
+    void aBusyServerIsAskedAgainBeforeStreaming() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        handler = (ex, body) -> {
+            if (calls.incrementAndGet() == 1) {
+                ex.getResponseHeaders().add("retry-after-ms", "10");
+                plain(ex, 429, "slow down");
+            } else {
+                sse(ex, textDelta("after a pause"), finish("stop"), "[DONE]");
+            }
+        };
+        Collector c = new Collector();
+        provider(null, null).chat(ask("x"), c);
+        assertEquals("after a pause", c.done.get(5, TimeUnit.SECONDS).text());
+        assertEquals(2, calls.get());
     }
 }

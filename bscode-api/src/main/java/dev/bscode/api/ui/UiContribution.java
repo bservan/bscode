@@ -1,5 +1,7 @@
 package dev.bscode.api.ui;
 
+import java.util.Map;
+
 import org.osgi.annotation.versioning.ConsumerType;
 
 import javafx.scene.Node;
@@ -31,5 +33,12 @@ public interface UiContribution {
 
     /** Called on the FX thread when the view is removed: release listeners and threads. */
     default void disposeView() {
+    }
+
+    /**
+     * Called on the FX thread after another page asked {@link Navigator#open} to show this one, with
+     * the arguments it passed (the view exists by then). Ignore arguments you don't know.
+     */
+    default void open(Map<String, String> arguments) {
     }
 }

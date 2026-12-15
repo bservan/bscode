@@ -31,7 +31,11 @@ import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 import org.osgi.service.metatype.annotations.Designate;
 
+import dev.bscode.connection.Connection;
+import dev.bscode.connection.ConnectionStatus;
+import dev.bscode.connection.SettingsRef;
 import dev.bscode.i18n.Messages;
+import dev.bscode.net.NetworkService;
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.api.secret.SecretStore;
 import dev.bscode.audit.AuditCategories;
@@ -66,9 +70,9 @@ import io.modelcontextprotocol.spec.McpSchema;
  * connection and stops the server process with everything it started.
  */
 @Component(configurationPid = McpServerConfig.PID, configurationPolicy = ConfigurationPolicy.REQUIRE,
-        service = ToolProvider.class)
+        service = {ToolProvider.class, Connection.class})
 @Designate(ocd = McpServerConfig.class, factory = true)
-public class McpServerConnection implements ToolProvider {
+public class McpServerConnection implements ToolProvider, Connection {
 
     private static final Logger LOG = System.getLogger(McpServerConnection.class.getName());
     private static final Messages MSG = Messages.of(McpServerConnection.class);
@@ -86,6 +90,9 @@ public class McpServerConnection implements ToolProvider {
     McpJsonMapperSupplier jsonMapperSupplier;
     @Reference
     JsonSchemaValidatorSupplier schemaValidatorSupplier;
+    /** Proxy, certificates, timeouts. Static: a change in Settings → Network reconnects the server. */
+    @Reference
+    NetworkService network;
 
     private McpJsonMapper json;
     private McpServerConfig config;
@@ -102,6 +109,9 @@ public class McpServerConnection implements ToolProvider {
     private volatile McpSyncClient client;
     private volatile ProcessHandle serverProcess;
     private volatile boolean connected;
+    /** The same as {@link #status}, for the Connections page. */
+    private volatile ConnectionStatus connection = ConnectionStatus.UNKNOWN;
+    private Optional<SettingsRef> settings = Optional.empty();
 
     private Thread connector; // guarded by lock
     private boolean closed;   // guarded by lock
@@ -148,13 +158,20 @@ public class McpServerConnection implements ToolProvider {
     }
 
     @Activate
-    void activate(McpServerConfig config, BundleContext context) {
+    void activate(McpServerConfig config, BundleContext context, Map<String, Object> properties) {
+        settings = SettingsRef.ofFactoryInstance(McpServerConfig.PID, properties);
+        start(config, context);
+    }
+
+    /** {@link #activate} without the component properties (tests). One method named activate: DS picks by name. */
+    void start(McpServerConfig config, BundleContext context) {
         this.config = config;
         this.json = jsonMapperSupplier.get();
         this.serverName = ToolNames.sanitize(config.name());
         this.clientVersion = context.getBundle().getVersion().toString();
         if (!config.enabled()) {
             status = MSG.get("mcp.status.disabled");
+            connection = ConnectionStatus.disabled();
             return;
         }
         synchronized (lock) {
@@ -226,6 +243,11 @@ public class McpServerConnection implements ToolProvider {
 
     private void connect() {
         McpClientTransport transport = null;
+        long start = System.nanoTime();
+        connection = ConnectionStatus.checking();
+        synchronized (stderrTail) {
+            stderrTail.clear(); // a new attempt: only its own output
+        }
         try {
             transport = createTransport();
             Duration timeout = Duration.ofSeconds(Math.max(1, config.timeoutSeconds()));
@@ -250,6 +272,7 @@ public class McpServerConnection implements ToolProvider {
             status = info != null ? MSG.get("mcp.status.connected", info.name() + " " + info.version())
                     : MSG.get("mcp.status.connected.unnamed");
             connected = true;
+            connection = ConnectionStatus.connected(status, toolNames(), since(start));
             LOG.log(Level.INFO, MSG.get("mcp.log.connected", serverName, status, catalog.specs().size()));
             audit("connected", AuditEvent.Outcome.SUCCESS, "serverInfo",
                     info != null ? info.name() + " " + info.version() : "");
@@ -259,6 +282,8 @@ public class McpServerConnection implements ToolProvider {
                 return;
             }
             status = MSG.get("mcp.status.failed", message(e)) + stderrSummary();
+            ConnectionStatus failed = ConnectionStatus.failed(e, since(start));
+            connection = new ConnectionStatus(failed.state(), status, List.of(), failed.checked(), failed.latency());
             LOG.log(Level.WARNING, MSG.get("mcp.log.status", serverName, status), e);
             audit("connect.failed", AuditEvent.Outcome.FAILURE, "error", message(e));
             shutDown(); // don't leave a half-started server running
@@ -296,7 +321,7 @@ public class McpServerConnection implements ToolProvider {
                 yield HttpClientStreamableHttpTransport.builder(url)
                         .endpoint(url)
                         .jsonMapper(json)
-                        .customizeClient(b -> b.connectTimeout(Duration.ofSeconds(15)))
+                        .customizeClient(network::configure)
                         .httpRequestCustomizer(tokenHeader())
                         .build();
             }
@@ -308,7 +333,7 @@ public class McpServerConnection implements ToolProvider {
                 yield HttpClientSseClientTransport.builder(base)
                         .sseEndpoint(path)
                         .jsonMapper(json)
-                        .customizeClient(b -> b.connectTimeout(Duration.ofSeconds(15)))
+                        .customizeClient(network::configure)
                         .httpRequestCustomizer(tokenHeader())
                         .build();
             }
@@ -321,7 +346,10 @@ public class McpServerConnection implements ToolProvider {
         if (words.isEmpty()) {
             throw new IllegalArgumentException(MSG.get("mcp.error.no.command"));
         }
-        Map<String, String> env = parseEnv(config.env());
+        // Servers that go online themselves (npx, uvx, docker) use the same proxy; the server's own
+        // variables win.
+        Map<String, String> env = new LinkedHashMap<>(network.proxyEnvironment());
+        env.putAll(parseEnv(config.env()));
         Optional<String> token = token();
         if (token.isPresent()) {
             if (config.tokenEnvVar().isBlank()) {
@@ -445,6 +473,19 @@ public class McpServerConnection implements ToolProvider {
             specs.add(new ToolSpec(name, description(tool), schema(tool), risk(tool)));
         }
         catalog = new Catalog(List.copyOf(specs), Map.copyOf(serverNames));
+        ConnectionStatus now = connection;
+        if (now.state() == ConnectionStatus.State.CONNECTED) {
+            connection = new ConnectionStatus(now.state(), now.message(), toolNames(), now.checked(), now.latency());
+        }
+    }
+
+    /** The server's own tool names, sorted. */
+    private List<String> toolNames() {
+        return catalog.serverNames().values().stream().sorted().toList();
+    }
+
+    private static Duration since(long startNanos) {
+        return Duration.ofNanos(System.nanoTime() - startNanos);
     }
 
     private String description(McpSchema.Tool tool) {
@@ -489,8 +530,100 @@ public class McpServerConnection implements ToolProvider {
     }
 
     /** Why there are no tools, for logs and error messages. */
-    String status() {
+    String statusText() {
         return status;
+    }
+
+    // ---- Connection ---------------------------------------------------------------------------
+
+    @Override
+    public String name() {
+        return config.name();
+    }
+
+    @Override
+    public String type() {
+        return MSG.get("mcp.connection.type");
+    }
+
+    @Override
+    public String target() {
+        return McpServerConfig.TRANSPORT_STDIO.equals(config.transport().strip().toLowerCase(Locale.ROOT))
+                ? config.command().strip() : config.url().strip();
+    }
+
+    @Override
+    public String resourcesTitle() {
+        return MSG.get("mcp.connection.tools");
+    }
+
+    @Override
+    public ConnectionStatus status() {
+        return connection;
+    }
+
+    /**
+     * Connected: pings the server. Not connected (it failed, or the server went away): tries to connect
+     * again and waits for the outcome.
+     */
+    @Override
+    public ConnectionStatus check() {
+        if (!config.enabled()) {
+            return connection;
+        }
+        McpSyncClient c = client;
+        if (connected && c != null) {
+            long start = System.nanoTime();
+            ConnectionStatus before = connection;
+            try {
+                c.ping();
+                connection = ConnectionStatus.connected(status, toolNames(), since(start));
+            } catch (RuntimeException e) {
+                connection = ConnectionStatus.failed(e, since(start));
+                LOG.log(Level.WARNING, MSG.get("mcp.log.status", serverName, connection.message()), e);
+            }
+            if (before.state() != connection.state()) {
+                LOG.log(Level.DEBUG, "MCP server {0}: {1} -> {2}", serverName, before.state(), connection.state());
+            }
+            return connection;
+        }
+        Thread running;
+        synchronized (lock) {
+            running = connector;
+        }
+        // An attempt under way (or still cleaning up after failing): wait for it first.
+        if (running != null && running.isAlive() && !join(running)) {
+            return connection;
+        }
+        if (connected) {
+            return connection;
+        }
+        Thread attempt;
+        synchronized (lock) {
+            if (closed) {
+                return connection;
+            }
+            connection = ConnectionStatus.checking();
+            attempt = connector = Thread.ofVirtual().name("bscode-mcp-" + serverName).start(this::connect);
+        }
+        join(attempt);
+        return connection;
+    }
+
+    /** Waits for a connection attempt; false when interrupted. */
+    private boolean join(Thread attempt) {
+        try {
+            attempt.join(Duration.ofSeconds(Math.max(1, config.timeoutSeconds())).plusSeconds(120));
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    @Override
+    public Optional<SettingsRef> settings() {
+        return settings;
     }
 
     @Override

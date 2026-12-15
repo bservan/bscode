@@ -209,6 +209,23 @@ final class SettingsView {
         }
     }
 
+    /**
+     * Opened from another page: shows a section (and instance), or starts adding an instance of a
+     * factory. Unsaved changes are kept unless the user discards them.
+     */
+    void open(String pid, String config, boolean add) {
+        if (pid == null || (pid.equals(selectedPid()) && !add && (config == null || config.equals(configName)))) {
+            return;
+        }
+        if (!confirmDiscard()) {
+            return;
+        }
+        select(pid, config);
+        if (add && pid.equals(selectedPid())) {
+            addInstance();
+        }
+    }
+
     // ---- notifications from SettingsPage (any thread) -------------------------------------
 
     void sectionsChanged() {
@@ -295,9 +312,22 @@ final class SettingsView {
             List<String> names = reloadInstances();
             String first = names.isEmpty() ? null : ConfFiles.factoryConfigName(newSection.pid(), names.get(0));
             showConfig(preferredConfig != null ? preferredConfig : first);
+            selectShownInstance();
         } else {
             showConfig(newSection.pid());
         }
+    }
+
+    /** Highlights the instance whose form is shown. */
+    private void selectShownInstance() {
+        String prefix = section.pid() + "-";
+        updating = true;
+        if (configName != null && configName.startsWith(prefix)) {
+            instanceList.getSelectionModel().select(configName.substring(prefix.length()));
+        } else {
+            instanceList.getSelectionModel().clearSelection();
+        }
+        updating = false;
     }
 
     /** Refreshes the instance list, keeping the selection. Returns the instance names. */

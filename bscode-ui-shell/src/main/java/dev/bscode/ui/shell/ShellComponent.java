@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceRegistration;
 import org.osgi.framework.BundleException;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -21,6 +22,7 @@ import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ReferencePolicyOption;
 
+import dev.bscode.api.ui.Navigator;
 import dev.bscode.api.ui.UiContribution;
 import dev.bscode.i18n.Messages;
 import dev.bscode.ui.kit.Fx;
@@ -75,6 +77,11 @@ public class ShellComponent {
 
     private BundleContext context;
     private volatile boolean active;
+    /**
+     * The Navigator, registered by hand: as a DS service of this component, which also consumes every
+     * UiContribution, pages that consume the Navigator would form a reference cycle.
+     */
+    private ServiceRegistration<Navigator> navigator;
 
     @Activate
     void activate(BundleContext context) {
@@ -82,11 +89,56 @@ public class ShellComponent {
         Fx.startToolkit();
         active = true;
         Fx.run(this::openWindow);
+        navigator = context.registerService(Navigator.class, new ShellNavigator(), null);
+    }
+
+    /** Any thread; switches pages on the FX thread. */
+    private final class ShellNavigator implements Navigator {
+
+        @Override
+        public boolean open(String pageId, Map<String, String> arguments) {
+            UiContribution page = find(pageId);
+            if (page == null) {
+                return false;
+            }
+            Map<String, String> args = Map.copyOf(arguments);
+            Fx.run(() -> {
+                if (!active || !contributions.contains(page) || stage == null) {
+                    return;
+                }
+                userChosePage = true;
+                show(page);
+                try {
+                    page.open(args);
+                } catch (RuntimeException e) {
+                    LOG.log(Level.WARNING, MSG.get("shell.open.failed", pageId), e);
+                }
+            });
+            return true;
+        }
+
+        @Override
+        public boolean has(String pageId) {
+            return find(pageId) != null;
+        }
+
+        private UiContribution find(String pageId) {
+            for (UiContribution c : contributions) {
+                if (c.id().equals(pageId)) {
+                    return c;
+                }
+            }
+            return null;
+        }
     }
 
     @Deactivate
     void deactivate() {
         active = false;
+        if (navigator != null) {
+            navigator.unregister();
+            navigator = null;
+        }
         // Wait so that no FX callback runs this bundle's code after it is stopped.
         Fx.runAndWait(() -> {
             new ArrayList<>(views.keySet()).forEach(this::disposeView);

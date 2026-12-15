@@ -45,6 +45,7 @@ public final class TestMcpServer {
                         tool("pids", "Server and helper process ids", NO_ARGS, true, (exchange, req) -> text(pids, false)),
                         tool("env", "Environment and folder", NO_ARGS, true, (exchange, req) -> text(
                                 System.getenv("MCP_TEST_TOKEN") + "|" + System.getenv("PLAIN") + "|"
+                                        + System.getenv("HTTPS_PROXY") + "|"
                                         + new File("").getAbsolutePath(), false)),
                         tool("add_tool", "Adds the tool 'late'", NO_ARGS, false, (exchange, req) -> {
                             server.addTool(tool("late", "Added later", NO_ARGS, true, (e, r) -> text("late", false)));
