@@ -2,9 +2,14 @@ package dev.bscode.i18n;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.bscode.i18n.check.TranslationCheck;
 
@@ -36,6 +41,30 @@ class MessagesTest {
     void missingKeyShowsTheKey() {
         assertEquals("no.such.key", MSG.get(Locale.ENGLISH, "no.such.key"));
         assertEquals("no.such.key [1]", MSG.get(Locale.ENGLISH, "no.such.key", 1));
+    }
+
+    @Test
+    void onAFlatClassPathKeysAreFoundInEveryJarsTexts(@TempDir Path dir) throws Exception {
+        // Unit tests put several bundles on one class path; each has OSGI-INF/l10n/bundle.properties.
+        Path first = write(dir.resolve("first"), "bundle.properties", "first.key=First");
+        Path second = write(dir.resolve("second"), "bundle.properties", "second.key=Second {0}");
+        write(second, "bundle_de.properties", "second.key=Zweite {0}");
+        try (URLClassLoader loader = new URLClassLoader(new URL[] {first.toUri().toURL(), second.toUri().toURL()}, null)) {
+            Messages messages = Messages.of(loader);
+
+            assertEquals("First", messages.get(Locale.ENGLISH, "first.key"));
+            assertEquals("Second 2", messages.get(Locale.ENGLISH, "second.key", 2));
+            assertEquals("Zweite 2", messages.get(Locale.GERMAN, "second.key", 2));
+            assertEquals("Second 2", messages.get(Locale.FRENCH, "second.key", 2), "English when not translated");
+            assertEquals("third.key", messages.get(Locale.ENGLISH, "third.key"));
+        }
+    }
+
+    private static Path write(Path root, String name, String content) throws Exception {
+        Path file = root.resolve("OSGI-INF/l10n").resolve(name);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, content);
+        return root;
     }
 
     @Test

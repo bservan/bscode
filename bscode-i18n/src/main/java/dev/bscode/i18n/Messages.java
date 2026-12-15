@@ -2,11 +2,18 @@ package dev.bscode.i18n;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URL;
 import java.text.MessageFormat;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Locale;
+import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -44,6 +51,11 @@ public final class Messages {
         return new Messages(anyClassOfTheBundle.getClassLoader(), anyClassOfTheBundle.getName());
     }
 
+    /** The texts a class loader sees (tests). */
+    static Messages of(ClassLoader loader) {
+        return new Messages(loader, "test");
+    }
+
     /** The text for {@code key} in the current language, with {@code args} filled in. */
     public String get(String key, Object... args) {
         return get(I18n.locale(), key, args);
@@ -55,6 +67,9 @@ public final class Messages {
         try {
             pattern = ResourceBundle.getBundle(BASE_NAME, locale, loader, CONTROL).getString(key);
         } catch (MissingResourceException e) {
+            pattern = elsewhere(locale, key);
+        }
+        if (pattern == null) {
             if (REPORTED.add(owner + "#" + key)) {
                 LOG.log(Level.WARNING, "No text for key \"{0}\" ({1})", key, owner);
             }
@@ -68,5 +83,50 @@ public final class Messages {
             }
             return pattern;
         }
+    }
+
+    /**
+     * A key the first {@code bundle.properties} doesn't have, from the others the class loader sees. In
+     * OSGi each bundle sees only its own (and its fragment's), so this finds nothing there; on a flat
+     * class path (unit tests) every jar's file has the same name and only the first is found by name.
+     */
+    private String elsewhere(Locale locale, String key) {
+        String base = I18n.LOCALIZATION + ".properties";
+        try {
+            for (URL url : Collections.list(loader.getResources(base))) {
+                Properties english = FLAT.computeIfAbsent(url.toString(), u -> load(url));
+                if (english.containsKey(key)) {
+                    String localized = url.toString().replace(base, I18n.LOCALIZATION + "_" + locale.getLanguage() + ".properties");
+                    String translated = locale.getLanguage().isEmpty() || locale.getLanguage().equals("en") ? null
+                            : FLAT.computeIfAbsent(localized, u -> load(urlOf(u))).getProperty(key);
+                    return translated != null ? translated : english.getProperty(key);
+                }
+            }
+        } catch (IOException e) {
+            // nothing more to find
+        }
+        return null;
+    }
+
+    private static final Map<String, Properties> FLAT = new ConcurrentHashMap<>();
+
+    private static URL urlOf(String spec) {
+        try {
+            return URI.create(spec).toURL();
+        } catch (IllegalArgumentException | IOException e) {
+            return null;
+        }
+    }
+
+    private static Properties load(URL url) {
+        Properties properties = new Properties();
+        if (url != null) {
+            try (InputStream in = url.openStream()) {
+                properties.load(in);
+            } catch (IOException e) {
+                // no such file: an empty set
+            }
+        }
+        return properties;
     }
 }
