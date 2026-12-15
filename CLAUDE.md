@@ -38,7 +38,25 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   Reactor, Jackson) are deployed to `bundles/` as they are. Prefer a library's own OSGi service
   mechanism over bypassing it (the MCP SDK's `McpJsonMapperSupplier` / `JsonSchemaValidatorSupplier`
   come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
-  `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`.
+  `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`, `bscode-net-api`,
+  `bscode-net`, `bscode-connection-api`.
+- **Going online.** Build HTTP clients from the `NetworkService` (`bscode-net-api`), never
+  `HttpClient.newBuilder()` alone: `newHttpClient()`, or `configure(builder)` for a builder an SDK made;
+  other client libraries (OkHttp…) take `proxySelector()`, `sslContext()`/`trustManager()`,
+  `connectTimeout()`. Child processes that go online get `proxyEnvironment()` (their own variables win).
+  Take it as a **static** reference: Settings → Network re-registers the service, so consumers restart
+  with the new settings. For hand-written HTTP APIs use `dev.bscode.net.http`: `Retries.send` with a
+  `RetryPolicy` (only before a stream starts), `ServerSentEvents.read`, and throw `HttpStatusException`
+  for error statuses (401/403 then show as "sign-in failed").
+- **Connections.** A component that holds a configured endpoint (model server, MCP server, GitLab…) also
+  registers a `Connection` (`bscode-connection-api`): `status()` is cheap and never blocks (keep it
+  current from real calls), `check()` tests now (blocks), `resourcesTitle()` + `status().resources()`
+  list what it offers, `settings()` = `SettingsRef.ofFactoryInstance(PID, componentProperties)`.
+  `ConnectionStatus.failed(e, latency)` classifies errors. The Connections page lists them all.
+- **Opening another page.** The shell registers `Navigator` (`dev.bscode.api.ui`) by hand (a DS service
+  would form a cycle with the pages it consumes); take it OPTIONAL DYNAMIC and call
+  `open(pageId, args)`. A page reads its arguments in `UiContribution.open(Map)`; Settings takes
+  `Pages.PID`, `Pages.CONFIG`, `Pages.ACTION=Pages.ADD`.
 - **Storing data.** A bundle gets its own database from the bundle-scoped `Databases` service
   (`bscode-data-api`): `open(name, Schema)` returns a `Database`; work runs in a transaction through
   `read`/`write`/`execute` and a `Session` (query, update, batch, execute; `Row`, `RowMapper`). One
@@ -160,6 +178,17 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   `java.io.tmpdir` on first use), but registers no OSGi `DataSourceFactory`: `bscode-data-sqlite`
   does, with WAL, `foreign_keys`, `synchronous=NORMAL` and a 10 s busy timeout. `org.osgi.service.jdbc`
   is deployed as a bundle. sqlite-jdbc's optional `org.slf4j [1.7,2)` import stays unwired (we export 2.x).
+- DS records only the activate method's **name**: with two methods called `activate`, SCR may call the
+  other one (the component properties were silently missing). Keep one `activate`; give test helpers
+  another name (`start(...)`).
+- An IDE (Eclipse JDT / VS Code Java) building into the same `target/classes` can leave classes with
+  "Unresolved compilation problems" that Maven then treats as up to date. Use `mvn clean install` before
+  trusting a green build.
+- The launcher sets `java.net.useSystemProxies=true` (unless given): the JDK reads it once, so the
+  "system" proxy mode follows the OS settings. `bscode-net` reads `https_proxy`/`no_proxy` first.
+- The SDK waits its whole initialization timeout (60 s by default) when a stdio MCP server dies at once;
+  the Connections page shows "Checking…" meanwhile. A server that crashes leaves its own children to
+  the OS (already re-parented, `ProcessTree` can't find them).
 - SQLite has one writer: two transactions that both read, then write, fail with `SQLITE_BUSY`
   immediately (the busy timeout doesn't help a lock upgrade). `bscode-data-jdbc` therefore lets one
   write transaction per database run at a time (`Pool.writeLock`); reads run alongside (WAL).
@@ -171,13 +200,18 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   - `bscode-core-agent`: the agent loop with scripted fake providers/tools (`Fakes`): tool calls,
     approvals, max steps, cancel, provider or tools removed mid-run (hot-swap).
   - `bscode-provider-openai`: the provider against a JDK `HttpServer` playing an OpenAI server (SSE
-    parsing, request JSON, API key header, errors, cancel). The Metatype config is a `Proxy` that falls
-    back to the declared defaults.
+    parsing, request JSON, API key header, errors, cancel, retries, connection status). The Metatype config
+    is a `Proxy` that falls back to the declared defaults; `DirectNetwork` stands in for the network.
+  - `bscode-net-api`: SSE parsing, retries against a JDK `HttpServer` (busy, failing, refused, cancelled,
+    `retry-after`). `bscode-net`: proxy rules, a manual proxy (a JDK `HttpServer` as the proxy), a
+    `keytool`-made self-signed certificate on an `HttpsServer` (refused, then trusted from a file),
+    proxy variables. `bscode-connection-api`: error classification, settings references.
   - `bscode-ui-settings`: `ConfFiles` output is read back with FileInstall's own parser
     (`TypedProperties`, test dependency on the FileInstall jar).
   - `bscode-mcp-host`: a real SDK MCP server (`TestMcpServer`) in a child JVM over stdio, which starts a
     helper process like npx does (tool calls, approvals, token/env/folder, tool-list changes, the whole
-    process tree stopped, audit events); a JDK `HttpServer` as a Streamable HTTP server (Bearer token).
+    process tree stopped, audit events, proxy variables, connection status and Test reconnecting); a JDK
+    `HttpServer` as a Streamable HTTP server (Bearer token).
   - `bscode-logging`: levels, rules, rotation, JUL bridge. `bscode-process`: command lines, process trees.
   - `bscode-audit`: hash chain (edited, removed, reordered, forged lines), restart, crash mid-write,
     retention. Agent and keychain audit events with fakes (`AgentAuditTest`, `AuditedSecretStoreTest`).
@@ -218,10 +252,14 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 2. ~~UI kit + themes (light, dark, Nord, Solarized Light, High Contrast; accent; text size)~~ (done 2026-12-14).
 3. ~~`mcp.host` bundle (MCP Java SDK): one `ToolProvider` per configured MCP server~~ (done 2026-12-15; stdio,
    Streamable HTTP, legacy SSE; Windows untested; no OAuth yet, tokens only). Next: ready-made GitLab/Jira/
-   Confluence entries, "always allow" in the approval dialog, connection status visible in the UI.
+   Confluence entries, "always allow" in the approval dialog.
 4. ~~Conversation storage (SQLite)~~ (done 2026-12-15: data layer, conversation store, list beside the chat
    with open, rename, delete). Not kept yet: whether a tool result was an error, notes ("Stopped.").
    Next: search (SQLite full-text search), export.
+4b. ~~Network + Connections~~ (done 2026-12-15: `bscode-net` proxy/certificates/timeouts, retries and SSE
+   helpers, Connections page; proxy sign-in not supported yet). Next, in order: more model providers
+   (Anthropic via the official SDK, Gemini; Grok, DeepSeek, Qwen are OpenAI-compatible), then Atlassian
+   tools, GitLab, GitHub. Each registers a `Connection`.
 5. Markdown and code blocks rendered as JavaFX nodes; selectable message text.
 6. Plugin manager page + remote repository with signed bundles.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).

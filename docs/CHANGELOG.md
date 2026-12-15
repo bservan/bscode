@@ -51,6 +51,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Data layer for plugins: each bundle gets its own database with versioned schema migrations,
   transactions and pooled connections (`bscode-data-api`, `bscode-data-jdbc`). SQLite by default
   (`<data>/db/<name>.db`, `bscode-data-sqlite`); another JDBC driver can be plugged in.
+- Network settings (Settings → Network): the system's proxy settings (or the `https_proxy`/`no_proxy`
+  variables), no proxy, or a manual HTTP proxy, with addresses that connect directly; local addresses
+  never use a proxy. Trusts the operating system's certificates (where companies add their own) and
+  extra certificate files, besides Java's. Model servers and MCP servers use them, MCP servers started
+  as programs get the proxy variables, and a change applies at once (`bscode-net-api`, `bscode-net`).
+- Model servers retry when busy or unreachable (HTTP 408, 409, 429, 5xx; `retry-after` is honoured)
+  before an answer starts streaming.
+- Connections page: every model server and MCP server with its status (connected, sign-in failed,
+  unreachable, certificate not trusted…), a hint on what to check, its models or tools, and Test /
+  Test all. Unchecked connections are tested when the page opens; Settings opens on the right entry.
+  Plugins add their endpoints by registering a `Connection` (`bscode-connection-api`).
 - Languages: English, Turkish, German, French and Spanish, for the UI, the Settings forms and the logs
   (Settings → Language, or the system language; changes apply immediately, an open chat is kept). Each bundle's
   translations are in its own `<bundle>-i18n` fragment, which can be added, updated or removed while
@@ -61,6 +72,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   bump fails the build.
 
 ### Fixed
+
+- Settings didn't highlight the instance whose form it showed (e.g. the first one when a section
+  opened).
 
 - Settings could be applied after the bundles that read them had already started (configuration and
   bundles started in file-name order). The launcher now starts configuration first.
