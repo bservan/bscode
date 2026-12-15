@@ -47,6 +47,7 @@ import dev.bscode.api.tool.RiskLevel;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolSpec;
 import dev.bscode.connection.ConnectionStatus;
+import dev.bscode.provider.kit.testing.DirectNetwork;
 
 /** Runs the provider against a local HTTP server that plays an OpenAI-compatible model server. */
 @Timeout(value = 10, unit = TimeUnit.SECONDS)

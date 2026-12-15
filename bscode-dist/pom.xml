@@ -42,6 +42,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit</artifactId></dependency>
     <!-- data: the OSGi JDBC API, the SQLite driver, the data layer, saved conversations -->
@@ -67,6 +68,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-jdbc-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent-i18n</artifactId></dependency>

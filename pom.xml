@@ -29,6 +29,8 @@
     <module>bscode-ui-kit-i18n</module>
     <module>bscode-core-agent</module>
     <module>bscode-core-agent-i18n</module>
+    <module>bscode-provider-kit</module>
+    <module>bscode-provider-kit-i18n</module>
     <module>bscode-provider-openai</module>
     <module>bscode-provider-openai-i18n</module>
     <module>bscode-tools-basic</module>
@@ -87,6 +89,9 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit</artifactId><version>${project.version}</version><type>test-jar</type><scope>test</scope></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-openai</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><version>${project.version}</version></dependency>
