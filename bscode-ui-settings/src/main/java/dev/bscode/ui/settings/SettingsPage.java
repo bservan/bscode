@@ -35,10 +35,14 @@ import org.osgi.service.metatype.ObjectClassDefinition;
 
 import dev.bscode.i18n.I18n;
 import dev.bscode.i18n.Messages;
+import dev.bscode.ui.kit.Texts;
 import dev.bscode.api.secret.SecretStore;
 import dev.bscode.api.ui.UiContribution;
 import dev.bscode.ui.kit.Icons;
+import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.layout.StackPane;
+import javafx.util.Subscription;
 
 /**
  * The Settings page: one form per configuration that a bscode bundle describes with Metatype.
@@ -66,6 +70,9 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
     private ConfFiles files;
     private BundleListener bundleListener;
     private volatile SettingsView view;
+    /** What the shell shows: the view inside is replaced when the language changes. */
+    private StackPane holder;
+    private Subscription languageSubscription;
 
     @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
             policyOption = ReferencePolicyOption.GREEDY)
@@ -220,11 +227,44 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
     public Node createView() {
         SettingsView v = new SettingsView(this);
         view = v;
-        return v.root();
+        holder = new StackPane(v.root());
+        // Forms come from Metatype in one language: rebuild the view, on the same section and instance.
+        languageSubscription = Texts.localeProperty().subscribe((before, now) -> {
+            SettingsView old = view;
+            if (old != null) {
+                old.whenClean(() -> rebuildView(old));
+            }
+        });
+        return holder;
+    }
+
+    private void rebuildView(SettingsView old) {
+        if (view != old) {
+            return; // disposed or rebuilt meanwhile
+        }
+        String pid = old.selectedPid();
+        String config = old.selectedConfig();
+        old.dispose();
+        SettingsView v = new SettingsView(this);
+        view = v;
+        holder.getChildren().setAll(v.root());
+        if (pid != null) {
+            // After the view's own first load of the sections, which it posts to the FX thread too.
+            Platform.runLater(() -> {
+                if (view == v) {
+                    v.select(pid, config);
+                }
+            });
+        }
     }
 
     @Override
     public void disposeView() {
+        if (languageSubscription != null) {
+            languageSubscription.unsubscribe();
+            languageSubscription = null;
+        }
+        holder = null;
         SettingsView v = view;
         view = null;
         if (v != null) {

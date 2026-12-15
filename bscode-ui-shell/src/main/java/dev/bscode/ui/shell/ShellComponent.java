@@ -26,6 +26,7 @@ import dev.bscode.i18n.Messages;
 import dev.bscode.ui.kit.Fx;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
+import dev.bscode.ui.kit.Texts;
 import dev.bscode.ui.kit.Ui;
 import dev.bscode.ui.kit.theme.Theme;
 import dev.bscode.ui.kit.theme.ThemeService;
@@ -42,6 +43,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.Subscription;
 
 /**
  * The main window: a sidebar with every {@link UiContribution} page, and the page area.
@@ -68,6 +70,8 @@ public class ShellComponent {
     /** Until the user picks a page, the first page by order is shown, whatever order plugins start in. */
     private boolean userChosePage;
     private final Consumer<Theme> themeListener = theme -> updateThemeToggle();
+    /** Page titles and the shell's own texts follow the language (pages update their own views). */
+    private Subscription languageSubscription;
 
     private BundleContext context;
     private volatile boolean active;
@@ -89,6 +93,10 @@ public class ShellComponent {
             ThemeService service = themes.get();
             if (service != null) {
                 service.removeListener(themeListener);
+            }
+            if (languageSubscription != null) {
+                languageSubscription.unsubscribe();
+                languageSubscription = null;
             }
             if (stage != null) {
                 stage.setOnCloseRequest(null);
@@ -175,6 +183,10 @@ public class ShellComponent {
         stage.setMinHeight(520);
         stage.setOnCloseRequest(e -> shutDownApp());
         rebuildNav();
+        languageSubscription = Texts.localeProperty().subscribe((before, now) -> {
+            rebuildNav();
+            updateThemeToggle();
+        });
         stage.show();
     }
 

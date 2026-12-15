@@ -107,7 +107,14 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   named `<pid>-<name>.cfg`, so a factory PID must not contain `-`.
 - **Start levels** (launcher): 1 = ConfigAdmin, FileInstall, Felix Log (`conf/` is loaded first);
   2 = bscode-i18n (its activator reads the language from ConfigAdmin once); 3 = everything else,
-  including plugins (`felix.fileinstall.start.level=3`). The language therefore applies after a restart.
+  including plugins (`felix.fileinstall.start.level=3`).
+- **Language changes while the app runs.** `I18n.locale()` changes when Settings → Language is saved
+  (`I18n.addListener`, called off the FX thread). In views, bind fixed texts with the kit's `Texts`
+  (`Texts.bind(node, MSG, "key")`, `Texts.prompt`, `Texts.tooltip`); for text built in code, use
+  `Texts.localeProperty().subscribe((before, now) -> …)` and unsubscribe in dispose
+  (`subscribe(Runnable)` is an invalidation listener and fires only once). Keep state (the chat)
+  across a change; Settings rebuilds its view (forms come from Metatype in one language), but only
+  once the form has no unsaved changes. Texts already shown in history (notes, statuses) stay as they were.
   JavaFX's own built-in texts (e.g. a text field's context menu) follow the OS language; bscode doesn't
   change the JVM default locale (Turkish `toLowerCase()` would break code).
 - The OSGi cache (`~/.bscode/osgi-cache`) is cleaned on every launch; `conf/` and `plugins/` are the

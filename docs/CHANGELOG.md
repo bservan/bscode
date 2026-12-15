@@ -46,7 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Reusable library bundles split out of the MCP host: `bscode-process` (command lines, stopping process
   trees) and `bscode-mcp-json` (JSON for the MCP SDK).
 - Languages: English, Turkish, German, French and Spanish, for the UI, the Settings forms and the logs
-  (Settings → Language, or the system language; takes effect after a restart). Each bundle's
+  (Settings → Language, or the system language; changes apply immediately, an open chat is kept). Each bundle's
   translations are in its own `<bundle>-i18n` fragment, which can be added, updated or removed while
   the app runs. Text sent to the model stays in English.
 - Unit tests (JUnit 6) for the API, the agent loop, the OpenAI-compatible provider, settings files,

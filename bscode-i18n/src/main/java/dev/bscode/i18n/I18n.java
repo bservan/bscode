@@ -2,10 +2,14 @@ package dev.bscode.i18n;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import dev.bscode.i18n.internal.CurrentLanguage;
 
-/** The language bscode shows and logs text in. It is read once at start-up from Settings → Language. */
+/**
+ * The language bscode shows and logs text in (Settings → Language). It can change while the app runs:
+ * texts are looked up when they are shown, and views that keep text listen with {@link #addListener}.
+ */
 public final class I18n {
 
     /** Where each bundle keeps its texts (and its Metatype localization): {@code OSGI-INF/l10n/bundle*.properties}. */
@@ -19,6 +23,18 @@ public final class I18n {
     public static final String SYSTEM = "system";
 
     private I18n() {
+    }
+
+    /**
+     * Called with the new language when it changes, on the thread that changed it (not the FX thread).
+     * Remove the listener when the bundle or view that added it stops.
+     */
+    public static void addListener(Consumer<Locale> listener) {
+        CurrentLanguage.addListener(listener);
+    }
+
+    public static void removeListener(Consumer<Locale> listener) {
+        CurrentLanguage.removeListener(listener);
     }
 
     /** The current language; English until bscode-i18n has started. */

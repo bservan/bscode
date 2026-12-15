@@ -31,6 +31,8 @@ public final class TranslationCheck {
      */
     private static final Pattern CODE_KEY =
             Pattern.compile("MSG\\.get\\(\\s*(?:[\\w.()]+\\s*,\\s*)?\"([^\"]+)\"\\s*[,)]");
+    /** Texts.text(MSG, "key", …), Texts.bind(node, MSG, "key", …): any call that passes MSG and then the key. */
+    private static final Pattern MSG_ARG_KEY = Pattern.compile("\\bMSG\\s*,\\s*\"([^\"]+)\"\\s*[,)]");
     /** Metatype annotations: name = "%key". */
     private static final Pattern METATYPE_KEY =
             Pattern.compile("\\b(?:name|description|label)\\s*=\\s*\"%([^\"]+)\"");
@@ -55,6 +57,7 @@ public final class TranslationCheck {
             for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
                 String code = COMMENTS.matcher(Files.readString(file)).replaceAll("");
                 collect(CODE_KEY, code, used);
+                collect(MSG_ARG_KEY, code, used);
                 collect(METATYPE_KEY, code, used);
             }
         }

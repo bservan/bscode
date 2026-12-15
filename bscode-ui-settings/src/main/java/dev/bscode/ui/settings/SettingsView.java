@@ -70,6 +70,8 @@ final class SettingsView {
     private Map<String, Object> currentProps = Map.of();
     private final List<AttributeField> fields = new ArrayList<>();
     private boolean dirty;
+    /** Runs once the form has no unsaved changes (a language change waiting to rebuild the view). */
+    private Runnable whenClean;
     private boolean updating;
     private volatile boolean disposed;
 
@@ -165,6 +167,46 @@ final class SettingsView {
 
     void dispose() {
         disposed = true;
+    }
+
+    // ---- language changes (FX thread) -------------------------------------------------------
+
+    /** Runs {@code action} now, or once unsaved changes are saved or discarded. */
+    void whenClean(Runnable action) {
+        if (dirty || isNew) {
+            whenClean = action;
+        } else {
+            action.run();
+        }
+    }
+
+    private void runWhenClean() {
+        Runnable action = whenClean;
+        whenClean = null;
+        if (action != null) {
+            Platform.runLater(action); // not inside the caller, which is still updating this view
+        }
+    }
+
+    String selectedPid() {
+        return section != null ? section.pid() : null;
+    }
+
+    String selectedConfig() {
+        return configName;
+    }
+
+    /** Shows the section {@code pid} (and, for a factory, the instance {@code config}), if it exists. */
+    void select(String pid, String config) {
+        for (ConfigSection candidate : sectionList.getItems()) {
+            if (candidate.pid().equals(pid)) {
+                updating = true;
+                sectionList.getSelectionModel().select(candidate);
+                updating = false;
+                showSection(candidate, candidate.factory() ? config : null);
+                return;
+            }
+        }
     }
 
     // ---- notifications from SettingsPage (any thread) -------------------------------------
@@ -288,6 +330,7 @@ final class SettingsView {
     private void showConfig(String name) {
         isNew = false;
         dirty = false;
+        runWhenClean();
         status.setText("");
         if (name == null || section == null) {
             configName = null;
@@ -412,6 +455,7 @@ final class SettingsView {
                         dirty = false;
                         isNew = false;
                         showStatus(MSG.get("settings.saved"), false);
+                        runWhenClean();
                     }
                 });
             } catch (Exception e) {
@@ -502,6 +546,7 @@ final class SettingsView {
         if (discard) {
             dirty = false;
             isNew = false;
+            runWhenClean();
         }
         return discard;
     }

@@ -20,6 +20,7 @@ import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolResult;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
+import dev.bscode.ui.kit.Texts;
 import dev.bscode.ui.kit.Ui;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -43,6 +44,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Subscription;
 import javafx.util.Duration;
 
 /** One conversation, built from plain JavaFX nodes styled by the UI kit. FX thread only unless noted. */
@@ -54,9 +56,6 @@ final class ChatView {
     private static final double COLUMN_WIDTH = 860;
     private static final String SYSTEM_PROMPT =
             "You are a helpful assistant running in the bscode desktop app. Use the available tools when they help.";
-    /** The model gets English instructions; it answers in the language the user writes in. */
-    private static final List<String> SUGGESTIONS = List.of(MSG.get("chat.suggestion.time"),
-            MSG.get("chat.suggestion.osgi"), MSG.get("chat.suggestion.haiku"), MSG.get("chat.suggestion.weekend"));
 
     private record ModelChoice(String providerId, String providerName, String modelId) {
         @Override
@@ -71,7 +70,10 @@ final class ChatView {
     private final Label status = Ui.badge("", Ui.Tone.NEUTRAL);
     private final VBox column = new VBox(18);
     private final ScrollPane scroll;
-    private final Node emptyState;
+    /** Holds the empty state, which is rebuilt when the language changes. */
+    private final StackPane emptyState = new StackPane();
+    /** The conversation stays as it is when the language changes; the view's own texts follow it. */
+    private final Subscription languageSubscription;
     private final TextArea input = new TextArea();
     private final Button sendButton = new Button();
 
@@ -88,11 +90,13 @@ final class ChatView {
         this.page = page;
 
         // ---- top bar: model picker
-        modelBox.setPromptText(MSG.get("chat.model.prompt"));
+        modelBox.promptTextProperty().bind(Texts.text(MSG, "chat.model.prompt"));
         modelBox.setPrefWidth(340);
-        Button refresh = Ui.iconButton(Icons.REFRESH, MSG.get("chat.models.reload"));
+        Button refresh = Ui.iconButton(Icons.REFRESH, "");
+        refresh.setTooltip(Texts.tooltip(MSG, "chat.models.reload"));
+        refresh.accessibleTextProperty().bind(Texts.text(MSG, "chat.models.reload"));
         refresh.setOnAction(e -> refreshModels());
-        Button newChat = Ui.withIcon(Ui.secondary(MSG.get("chat.new")), Icons.ADD);
+        Button newChat = Ui.withIcon(Texts.bind(Ui.secondary(""), MSG, "chat.new"), Icons.ADD);
         newChat.setOnAction(e -> newChat());
         HBox top = new HBox(8, Icons.icon(Icons.SPARKLE, 18), modelBox, refresh, status, Ui.hspacer(), newChat);
         top.getChildren().get(0).getStyleClass().add(Styles.ICON_ACCENT);
@@ -109,11 +113,12 @@ final class ChatView {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         column.heightProperty().addListener((obs, oldH, newH) -> scroll.setVvalue(1.0));
 
-        emptyState = buildEmptyState();
+        emptyState.setPickOnBounds(false);
+        emptyState.getChildren().setAll(buildEmptyState());
         StackPane center = new StackPane(scroll, emptyState);
 
         // ---- composer
-        input.setPromptText(MSG.get("chat.input.prompt"));
+        Texts.prompt(input, MSG, "chat.input.prompt");
         input.setWrapText(true);
         input.setPrefRowCount(2);
         input.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
@@ -134,7 +139,7 @@ final class ChatView {
                 send();
             }
         });
-        HBox composerBar = new HBox(8, Ui.caption(MSG.get("chat.input.hint")), Ui.hspacer(),
+        HBox composerBar = new HBox(8, Texts.bind(Ui.caption(""), MSG, "chat.input.hint"), Ui.hspacer(),
                 sendButton);
         composerBar.setAlignment(Pos.CENTER_LEFT);
         composerBar.setPadding(new Insets(0, 0, 0, 8));
@@ -149,6 +154,11 @@ final class ChatView {
         root.setCenter(center);
         root.setBottom(bottom);
         updateEmptyState();
+        languageSubscription = Texts.localeProperty().subscribe((before, now) -> {
+            emptyState.getChildren().setAll(buildEmptyState());
+            setBusy(currentRun != null);
+            refreshModels(); // the status badge is built from counts
+        });
     }
 
     BorderPane root() {
@@ -157,6 +167,7 @@ final class ChatView {
 
     void dispose() {
         disposed = true;
+        languageSubscription.unsubscribe();
         if (currentRun != null) {
             currentRun.cancel();
             currentRun = null;
@@ -374,7 +385,9 @@ final class ChatView {
         FlowPane suggestions = new FlowPane(8, 8);
         suggestions.setAlignment(Pos.CENTER);
         suggestions.setMaxWidth(620);
-        for (String suggestion : SUGGESTIONS) {
+        // The model gets English instructions; it answers in the language the user writes in.
+        for (String suggestion : List.of(MSG.get("chat.suggestion.time"), MSG.get("chat.suggestion.osgi"),
+                MSG.get("chat.suggestion.haiku"), MSG.get("chat.suggestion.weekend"))) {
             Button chip = Ui.secondary(suggestion);
             chip.getStyleClass().add("bs-suggestion");
             chip.setOnAction(e -> {
