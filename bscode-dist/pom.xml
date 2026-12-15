@@ -43,6 +43,8 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit</artifactId></dependency>
+    <!-- The Anthropic SDK as a bundle, with Kotlin, Jackson modules and OpenTelemetry API as bundles -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-anthropic-sdk</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit</artifactId></dependency>
     <!-- data: the OSGi JDBC API, the SQLite driver, the data layer, saved conversations -->

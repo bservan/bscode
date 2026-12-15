@@ -29,6 +29,8 @@
     <module>bscode-ui-kit-i18n</module>
     <module>bscode-core-agent</module>
     <module>bscode-core-agent-i18n</module>
+    <module>bscode-kotlin</module>
+    <module>bscode-anthropic-sdk</module>
     <module>bscode-provider-kit</module>
     <module>bscode-provider-kit-i18n</module>
     <module>bscode-provider-openai</module>
@@ -72,6 +74,9 @@
     <bnd.version>7.5.0</bnd.version>
     <javafx.version>21.0.13</javafx.version>
     <jackson.version>2.23.1</jackson.version>
+    <kotlin.version>2.5.0</kotlin.version>
+    <anthropic.version>3.22.0</anthropic.version>
+    <opentelemetry.version>1.62.0</opentelemetry.version>
     <!-- Since Jackson 2.20 the annotations have no patch version. -->
     <jackson.annotations.version>2.23</jackson.annotations.version>
     <jna.version>5.19.1</jna.version>
@@ -97,6 +102,12 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-kotlin</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-anthropic-sdk</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.datatype</groupId><artifactId>jackson-datatype-jdk8</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.datatype</groupId><artifactId>jackson-datatype-jsr310</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.module</groupId><artifactId>jackson-module-kotlin</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>io.opentelemetry</groupId><artifactId>opentelemetry-api</artifactId><version>${opentelemetry.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit</artifactId><version>${project.version}</version><type>test-jar</type><scope>test</scope></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit-i18n</artifactId><version>${project.version}</version></dependency>

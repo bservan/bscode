@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>dev.bscode</groupId>
+    <artifactId>bscode-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>bscode-anthropic-sdk</artifactId>
+  <name>bscode :: Library :: Anthropic Java SDK</name>
+  <description>The official Anthropic Java SDK (anthropic-java-core, not an OSGi bundle) as a bundle that
+    exports com.anthropic.*. It brings no HTTP client: the provider passes one built on the
+    NetworkService. Kotlin, Jackson and OpenTelemetry come from their own bundles.</description>
+
+  <dependencies>
+    <!-- What the SDK needs at run time, each its own bundle (bundles/). -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-kotlin</artifactId></dependency>
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+    <dependency><groupId>com.fasterxml.jackson.datatype</groupId><artifactId>jackson-datatype-jdk8</artifactId></dependency>
+    <dependency><groupId>com.fasterxml.jackson.datatype</groupId><artifactId>jackson-datatype-jsr310</artifactId></dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.module</groupId><artifactId>jackson-module-kotlin</artifactId>
+      <!-- Kotlin comes from bscode-kotlin; its jars are not bundles -->
+      <exclusions><exclusion><groupId>org.jetbrains.kotlin</groupId><artifactId>*</artifactId></exclusion></exclusions>
+    </dependency>
+    <dependency><groupId>io.opentelemetry</groupId><artifactId>opentelemetry-api</artifactId></dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>unpack-sdk</id>
+            <phase>generate-resources</phase>
+            <goals><goal>unpack</goal></goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem><groupId>com.anthropic</groupId><artifactId>anthropic-java-core</artifactId><version>${anthropic.version}</version></artifactItem>
+              </artifactItems>
+              <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+              <excludes>META-INF/MANIFEST.MF,META-INF/versions/**,**/module-info.class,META-INF/native-image/**,META-INF/proguard/**</excludes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>biz.aQute.bnd</groupId>
+        <artifactId>bnd-maven-plugin</artifactId>
+        <configuration>
+          <bnd><![CDATA[
+Bundle-SymbolicName: ${project.artifactId}
+Bundle-Version: ${anthropic.version}
+-noextraheaders: true
+Export-Package: com.anthropic.*;version=${anthropic.version};-noimport:=true
+# Structured outputs from classes (JSON Schema generation) and webhooks are not used: optional.
+Import-Package: \
+  com.github.victools.*;resolution:=optional,\
+  io.swagger.*;resolution:=optional,\
+  com.standardwebhooks.*;resolution:=optional,\
+  com.google.errorprone.*;resolution:=optional,\
+  *
+]]></bnd>
+        </configuration>
+      </plugin>
+      <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId></plugin>
+    </plugins>
+  </build>
+</project>
