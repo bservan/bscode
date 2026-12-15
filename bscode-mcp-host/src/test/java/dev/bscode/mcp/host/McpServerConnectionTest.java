@@ -16,6 +16,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import java.time.Duration;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -246,6 +249,44 @@ class McpServerConnectionTest {
         // Test on the Connections page: one more attempt, waited for.
         assertEquals(ConnectionStatus.State.FAILED, c.check().state());
         assertEquals(List.of("connect.failed:FAILURE", "connect.failed:FAILURE"), auditActions());
+    }
+
+    @Test
+    void aServerThatDiesWhileStartingFailsAtOnceAndLeavesNothingBehind() throws Exception {
+        Map<String, Object> values = stdioServer();
+        values.put("command", values.get("command") + " crash-at-start"); // the timeout stays at 60 s
+        long start = System.nanoTime();
+        McpServerConnection c = start(values);
+
+        await("failure", () -> c.statusText().startsWith("Could not"));
+
+        long seconds = Duration.ofNanos(System.nanoTime() - start).toSeconds();
+        assertTrue(seconds < 15, "failed after " + seconds + " s, not after the 60 s timeout");
+        assertTrue(c.statusText().contains("exit code 2"), c.statusText());
+        assertTrue(c.statusText().contains("failing on purpose"), "the server's output: " + c.statusText());
+        Matcher helper = Pattern.compile("helper (\\d+) started").matcher(c.statusText());
+        assertTrue(helper.find(), c.statusText());
+        long helperPid = Long.parseLong(helper.group(1));
+        await("the helper it left behind to stop", () -> ProcessHandle.of(helperPid).map(p -> !p.isAlive()).orElse(true));
+        assertEquals(ConnectionStatus.State.FAILED, c.status().state());
+    }
+
+    @Test
+    void aServerThatDiesLaterIsReportedAndTestReconnects() throws Exception {
+        McpServerConnection c = start(stdioServer());
+        awaitConnected(c);
+        long helperPid = Long.parseLong(call(c, "test__pids", "{}").content().split(",")[1]);
+
+        assertEquals("bye", call(c, "test__crash", "{}").content());
+
+        await("the failure", () -> c.status().state() == ConnectionStatus.State.FAILED);
+        assertTrue(c.statusText().contains("exit code 3"), c.statusText());
+        assertTrue(c.tools().isEmpty(), "no tools from a server that is gone");
+        await("its helper to stop", () -> ProcessHandle.of(helperPid).map(p -> !p.isAlive()).orElse(true));
+        await("audit", () -> auditActions().contains("disconnected:FAILURE"));
+
+        assertEquals(ConnectionStatus.State.CONNECTED, c.check().state(), "Test starts it again");
+        assertFalse(c.tools().isEmpty());
     }
 
     @Test

@@ -22,11 +22,15 @@ final class SdkProcess {
      * it; without it, programs started by the server could outlive it.
      */
     static Optional<ProcessHandle> of(StdioClientTransport transport) {
+        return process(transport).map(Process::toHandle);
+    }
+
+    /** The server process, once the transport started it (during initialize). */
+    static Optional<Process> process(StdioClientTransport transport) {
         try {
             Field field = StdioClientTransport.class.getDeclaredField("process");
             field.setAccessible(true);
-            Process process = (Process) field.get(transport);
-            return Optional.ofNullable(process).map(Process::toHandle);
+            return Optional.ofNullable((Process) field.get(transport));
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOG.log(Level.WARNING, MSG.get("mcp.log.process.unknown"), e);
             return Optional.empty();

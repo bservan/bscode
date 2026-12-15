@@ -29,6 +29,13 @@ public final class TestMcpServer {
         Process helper = new ProcessBuilder(javaCommand(), "-cp", System.getProperty("java.class.path"),
                 Sleeper.class.getName()).start();
         String pids = ProcessHandle.current().pid() + "," + helper.pid();
+        if (args.length > 0 && args[0].equals("crash-at-start")) {
+            // Like a server that starts its helper, then fails: the helper is left behind.
+            System.err.println("helper " + helper.pid() + " started, now failing on purpose");
+            System.err.flush();
+            Thread.sleep(400);
+            System.exit(2);
+        }
 
         Jackson2McpJsonMapperSupplier jsonSupplier = new Jackson2McpJsonMapperSupplier();
         McpJsonMapper json = jsonSupplier.get();
@@ -47,6 +54,17 @@ public final class TestMcpServer {
                                 System.getenv("MCP_TEST_TOKEN") + "|" + System.getenv("PLAIN") + "|"
                                         + System.getenv("HTTPS_PROXY") + "|"
                                         + new File("").getAbsolutePath(), false)),
+                        tool("crash", "Exits the server a moment after answering", NO_ARGS, false, (exchange, req) -> {
+                            Thread.ofVirtual().start(() -> {
+                                try {
+                                    Thread.sleep(300);
+                                } catch (InterruptedException e) {
+                                    // exit anyway
+                                }
+                                Runtime.getRuntime().halt(3);
+                            });
+                            return text("bye", false);
+                        }),
                         tool("add_tool", "Adds the tool 'late'", NO_ARGS, false, (exchange, req) -> {
                             server.addTool(tool("late", "Added later", NO_ARGS, true, (e, r) -> text("late", false)));
                             server.notifyToolsListChanged();

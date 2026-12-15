@@ -36,6 +36,11 @@ public final class ProcessTree {
         return new ProcessTree(members);
     }
 
+    /** These processes, stopped in this order (put children before their parents). */
+    public static ProcessTree ofMembers(List<ProcessHandle> members) {
+        return new ProcessTree(members.stream().distinct().toList());
+    }
+
     public static ProcessTree empty() {
         return new ProcessTree(List.of());
     }

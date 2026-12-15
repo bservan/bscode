@@ -5,6 +5,7 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -47,7 +48,7 @@ import dev.bscode.api.tool.ToolProvider;
 import dev.bscode.api.tool.ToolResult;
 import dev.bscode.api.tool.ToolSpec;
 import dev.bscode.process.CommandLine;
-import dev.bscode.process.ProcessTree;
+import dev.bscode.process.ProcessWatch;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
@@ -107,7 +108,12 @@ public class McpServerConnection implements ToolProvider, Connection {
     private volatile Catalog catalog = Catalog.EMPTY;
     private volatile String status = MSG.get("mcp.status.not.connected");
     private volatile McpSyncClient client;
-    private volatile ProcessHandle serverProcess;
+    /** The stdio server process and everything it started, once found. */
+    private volatile ProcessWatch serverWatch;
+    /** The transport of the current attempt (stdio: to find the process if the watch isn't there yet). */
+    private volatile McpClientTransport currentTransport;
+    /** Why the server program ended while connecting ("stopped with exit code 2"), or null. */
+    private volatile String serverExit;
     private volatile boolean connected;
     /** The same as {@link #status}, for the Connections page. */
     private volatile ConnectionStatus connection = ConnectionStatus.UNKNOWN;
@@ -203,15 +209,102 @@ public class McpServerConnection implements ToolProvider, Connection {
         }
     }
 
-    /** Closes the connection, then stops the server process tree (listed before the launcher exits). */
+    /**
+     * Closes the connection, then stops the server process and everything it started, including what
+     * it started and left behind earlier (see {@link ProcessWatch}).
+     */
     private void shutDown() {
-        McpSyncClient c = client;
-        client = null;
-        ProcessHandle root = serverProcess;
-        serverProcess = null;
-        ProcessTree tree = root != null ? ProcessTree.of(root) : ProcessTree.empty();
+        McpSyncClient c;
+        ProcessWatch watch;
+        McpClientTransport transport;
+        synchronized (lock) {
+            c = client;
+            client = null;
+            watch = serverWatch;
+            serverWatch = null;
+            transport = currentTransport;
+            currentTransport = null;
+        }
+        if (watch == null && transport instanceof StdioClientTransport stdio) {
+            // Not found by the watcher yet: at least the tree as it is now.
+            watch = SdkProcess.of(stdio).map(p -> ProcessWatch.of(p, WATCH_INTERVAL)).orElse(null);
+        }
+        if (watch != null) {
+            watch.sample(); // closing the client ends the server; its children are found only before
+        }
         closeClient(c, STOP_GRACE);
-        tree.stop(STOP_GRACE);
+        if (watch != null) {
+            watch.stop(STOP_GRACE);
+        }
+    }
+
+    // ---- the server program ---------------------------------------------------------------------
+
+    /** How often a running server's process tree is looked at, after its first seconds. */
+    private static final Duration WATCH_INTERVAL = Duration.ofSeconds(2);
+
+    /**
+     * The SDK starts the program inside initialize() and doesn't say when it ends: find it as soon as
+     * it exists, then watch it, so an exit is noticed at once (not after the initialization timeout).
+     */
+    private void watchProcess(StdioClientTransport transport, McpSyncClient attempt) {
+        Thread.ofVirtual().name("bscode-mcp-process-" + serverName).start(() -> {
+            try {
+                while (client == attempt && !isClosed()) {
+                    Optional<Process> process = SdkProcess.process(transport);
+                    if (process.isPresent()) {
+                        attach(process.get(), attempt);
+                        return;
+                    }
+                    Thread.sleep(20);
+                }
+            } catch (InterruptedException e) {
+                // stopping
+            }
+        });
+    }
+
+    private void attach(Process process, McpSyncClient attempt) {
+        ProcessWatch watch = ProcessWatch.of(process.toHandle(), WATCH_INTERVAL);
+        synchronized (lock) {
+            if (closed || client != attempt) {
+                watch.close(); // the attempt is over; shutDown() handled its process
+                return;
+            }
+            serverWatch = watch;
+        }
+        watch.onExit(handle -> serverExited(process, attempt, watch));
+    }
+
+    /** The program ended on its own (not stopped by bscode). */
+    private void serverExited(Process process, McpSyncClient attempt, ProcessWatch watch) {
+        if (isClosed() || client != attempt) {
+            return; // stopped on purpose, or an old attempt
+        }
+        int code = process.exitValue();
+        List<ProcessHandle> leftovers = watch.leftovers();
+        if (!leftovers.isEmpty()) {
+            LOG.log(Level.INFO, MSG.get("mcp.log.leftovers", serverName, leftovers.size()));
+        }
+        watch.stop(STOP_GRACE); // what it left behind
+        try {
+            Thread.sleep(200); // let the SDK read the last lines the program wrote to stderr
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        String reason = MSG.get("mcp.status.exited", code);
+        if (!connected) {
+            serverExit = reason;
+            closeClient(attempt, Duration.ZERO); // initialize() fails now instead of after its timeout
+            return;
+        }
+        connected = false;
+        catalog = Catalog.EMPTY;
+        status = MSG.get("mcp.status.failed", reason) + stderrSummary();
+        connection = new ConnectionStatus(ConnectionStatus.State.FAILED, status, List.of(), Instant.now(), null);
+        LOG.log(Level.WARNING, MSG.get("mcp.log.status", serverName, status));
+        audit("disconnected", AuditEvent.Outcome.FAILURE, "error", reason);
+        shutDown();
     }
 
     private static void closeClient(McpSyncClient c, Duration wait) {
@@ -245,11 +338,13 @@ public class McpServerConnection implements ToolProvider, Connection {
         McpClientTransport transport = null;
         long start = System.nanoTime();
         connection = ConnectionStatus.checking();
+        serverExit = null;
         synchronized (stderrTail) {
             stderrTail.clear(); // a new attempt: only its own output
         }
         try {
             transport = createTransport();
+            currentTransport = transport;
             Duration timeout = Duration.ofSeconds(Math.max(1, config.timeoutSeconds()));
             McpSyncClient c = McpClient.sync(transport)
                     .clientInfo(new McpSchema.Implementation("bscode", clientVersion))
@@ -264,9 +359,11 @@ public class McpServerConnection implements ToolProvider, Connection {
             if (isClosed()) {
                 return; // deactivate() closes it
             }
+            if (transport instanceof StdioClientTransport stdio) {
+                watchProcess(stdio, c);
+            }
             status = MSG.get("mcp.status.connecting");
             McpSchema.InitializeResult init = c.initialize();
-            rememberProcess(transport);
             setTools(listAllTools(c));
             McpSchema.Implementation info = init.serverInfo();
             status = info != null ? MSG.get("mcp.status.connected", info.name() + " " + info.version())
@@ -277,22 +374,17 @@ public class McpServerConnection implements ToolProvider, Connection {
             audit("connected", AuditEvent.Outcome.SUCCESS, "serverInfo",
                     info != null ? info.name() + " " + info.version() : "");
         } catch (Exception e) {
-            rememberProcess(transport);
             if (isClosed()) {
                 return;
             }
-            status = MSG.get("mcp.status.failed", message(e)) + stderrSummary();
+            String exit = serverExit;
+            String reason = exit != null ? exit : message(e);
+            status = MSG.get("mcp.status.failed", reason) + stderrSummary();
             ConnectionStatus failed = ConnectionStatus.failed(e, since(start));
             connection = new ConnectionStatus(failed.state(), status, List.of(), failed.checked(), failed.latency());
             LOG.log(Level.WARNING, MSG.get("mcp.log.status", serverName, status), e);
-            audit("connect.failed", AuditEvent.Outcome.FAILURE, "error", message(e));
+            audit("connect.failed", AuditEvent.Outcome.FAILURE, "error", reason);
             shutDown(); // don't leave a half-started server running
-        }
-    }
-
-    private void rememberProcess(McpClientTransport transport) {
-        if (transport instanceof StdioClientTransport stdio && serverProcess == null) {
-            serverProcess = SdkProcess.of(stdio).orElse(null);
         }
     }
 
