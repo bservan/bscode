@@ -54,8 +54,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Network settings (Settings → Network): the system's proxy settings (or the `https_proxy`/`no_proxy`
   variables), no proxy, or a manual HTTP proxy, with addresses that connect directly; local addresses
   never use a proxy. Trusts the operating system's certificates (where companies add their own) and
-  extra certificate files, besides Java's. Model servers and MCP servers use them, MCP servers started
-  as programs get the proxy variables, and a change applies at once (`bscode-net-api`, `bscode-net`).
+  extra certificate files, besides Java's. Proxies that ask for a user name and password: set them in
+  Settings → Network (the password is kept in the keychain) or in the `https_proxy` URL; they are sent
+  to the proxy only. Model servers and MCP servers use all this, MCP servers started as programs get the
+  proxy variables, and a change applies at once (`bscode-net-api`, `bscode-net`).
 - Model servers retry when busy or unreachable (HTTP 408, 409, 429, 5xx; `retry-after` is honoured)
   before an answer starts streaming.
 - Connections page: every model server and MCP server with its status (connected, sign-in failed,
@@ -73,6 +75,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- An MCP server program that stopped while starting was reported only after the 60 s initialization
+  timeout; it now fails at once, with its exit code and output. One that stops later shows as failed
+  (Test starts it again) instead of looking connected.
+- Programs started by an MCP server that crashed (helpers, downloads) kept running; bscode now keeps
+  track of them while the server runs and stops them.
 - Settings didn't highlight the instance whose form it showed (e.g. the first one when a section
   opened).
 

@@ -54,7 +54,7 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-data-sqlite` | library bundle | The SQLite driver as a `DataSourceFactory`: one file per database in `<data>/db/` |
 | `bscode-conversation-api` | library bundle | `ConversationStore` service and the records it exchanges |
 | `bscode-conversation-store` | core bundle | Keeps conversations in the `conversations` database |
-| `bscode-process` | library bundle | Command-line splitting, stopping a whole process tree |
+| `bscode-process` | library bundle | Command-line splitting, stopping a whole process tree, watching what a process starts (`ProcessWatch`) |
 | `bscode-net-api` | library bundle | `NetworkService` (proxy, trusted certificates, connect timeout) and HTTP helpers: retries, server-sent events, status errors |
 | `bscode-net` | library bundle | The `NetworkService` and Settings → Network: system/none/manual proxy, the OS's certificates and extra files |
 | `bscode-connection-api` | library bundle | `Connection`: a configured endpoint's status, test and resources (models, tools), and a link to its settings |

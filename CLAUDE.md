@@ -43,7 +43,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - **Going online.** Build HTTP clients from the `NetworkService` (`bscode-net-api`), never
   `HttpClient.newBuilder()` alone: `newHttpClient()`, or `configure(builder)` for a builder an SDK made;
   other client libraries (OkHttp…) take `proxySelector()`, `sslContext()`/`trustManager()`,
-  `connectTimeout()`. Child processes that go online get `proxyEnvironment()` (their own variables win).
+  `connectTimeout()`, `proxyCredentials(proxy)`. Add `proxyHeaders(uri)` to **every request** (the proxy's
+  sign-in; the JDK sends it to the proxy only). Child processes that go online get `proxyEnvironment()`
+  (their own variables win).
   Take it as a **static** reference: Settings → Network re-registers the service, so consumers restart
   with the new settings. For hand-written HTTP APIs use `dev.bscode.net.http`: `Retries.send` with a
   `RetryPolicy` (only before a stream starts), `ServerSentEvents.read`, and throw `HttpStatusException`
@@ -186,9 +188,18 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   trusting a green build.
 - The launcher sets `java.net.useSystemProxies=true` (unless given): the JDK reads it once, so the
   "system" proxy mode follows the OS settings. `bscode-net` reads `https_proxy`/`no_proxy` first.
-- The SDK waits its whole initialization timeout (60 s by default) when a stdio MCP server dies at once;
-  the Connections page shows "Checking…" meanwhile. A server that crashes leaves its own children to
-  the OS (already re-parented, `ProcessTree` can't find them).
+- Proxy sign-in: never give a JDK `HttpClient` an `Authenticator`. With one, a server's own 401 becomes
+  an `IOException` ("WWW-Authenticate header missing", "No credentials provided"), so "sign-in failed"
+  can't be shown. A `Proxy-Authorization` request header is sent to the proxy only (CONNECT or plain
+  HTTP through it) and stripped otherwise; a Basic one survives on tunnels only with
+  `jdk.http.auth.tunneling.disabledSchemes` empty (launcher; `bscode-net` as a fallback). Without a
+  sign-in the proxy's 407 comes back as a normal response.
+- A program whose parent dies is re-parented by the OS, and `ProcessTree.of` can no longer find it.
+  `ProcessWatch` (`bscode-process`) samples a process's descendants while it runs (100 ms for the first
+  15 s, then every 2 s) and stops all it saw; the MCP host watches every stdio server with it. The SDK
+  starts the process inside `initialize()` and never reports its exit (it waits out the whole
+  initialization timeout), so `McpServerConnection` finds the process as soon as it exists and closes
+  the client when it exits, which makes `initialize()` fail at once.
 - SQLite has one writer: two transactions that both read, then write, fail with `SQLITE_BUSY`
   immediately (the busy timeout doesn't help a lock upgrade). `bscode-data-jdbc` therefore lets one
   write transaction per database run at a time (`Pool.writeLock`); reads run alongside (WAL).
@@ -205,14 +216,17 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   - `bscode-net-api`: SSE parsing, retries against a JDK `HttpServer` (busy, failing, refused, cancelled,
     `retry-after`). `bscode-net`: proxy rules, a manual proxy (a JDK `HttpServer` as the proxy), a
     `keytool`-made self-signed certificate on an `HttpsServer` (refused, then trusted from a file),
-    proxy variables. `bscode-connection-api`: error classification, settings references.
+    proxy variables, an HTTPS proxy that wants a sign-in (`TunnelProxy`, CONNECT over raw sockets), the
+    sign-in never reaching servers. `bscode-connection-api`: error classification, settings references.
   - `bscode-ui-settings`: `ConfFiles` output is read back with FileInstall's own parser
     (`TypedProperties`, test dependency on the FileInstall jar).
   - `bscode-mcp-host`: a real SDK MCP server (`TestMcpServer`) in a child JVM over stdio, which starts a
     helper process like npx does (tool calls, approvals, token/env/folder, tool-list changes, the whole
-    process tree stopped, audit events, proxy variables, connection status and Test reconnecting); a JDK
+    process tree stopped, audit events, proxy variables, connection status and Test reconnecting, a
+    server that dies while starting (fails at once) or later, and the helper it leaves behind); a JDK
     `HttpServer` as a Streamable HTTP server (Bearer token).
-  - `bscode-logging`: levels, rules, rotation, JUL bridge. `bscode-process`: command lines, process trees.
+  - `bscode-logging`: levels, rules, rotation, JUL bridge. `bscode-process`: command lines, process trees,
+    a crashed launcher's orphan stopped by `ProcessWatch`.
   - `bscode-audit`: hash chain (edited, removed, reordered, forged lines), restart, crash mid-write,
     retention. Agent and keychain audit events with fakes (`AgentAuditTest`, `AuditedSecretStoreTest`).
   - `bscode-ui-kit`: themes, stylesheet rules (no `#hex` colors in `base.css`, every `-bs-*` color it
@@ -257,7 +271,7 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    with open, rename, delete). Not kept yet: whether a tool result was an error, notes ("Stopped.").
    Next: search (SQLite full-text search), export.
 4b. ~~Network + Connections~~ (done 2026-12-15: `bscode-net` proxy/certificates/timeouts, retries and SSE
-   helpers, Connections page; proxy sign-in not supported yet). Next, in order: more model providers
+   helpers, proxy sign-in (Basic), Connections page; proxies with NTLM/Kerberos not supported). Next, in order: more model providers
    (Anthropic via the official SDK, Gemini; Grok, DeepSeek, Qwen are OpenAI-compatible), then Atlassian
    tools, GitLab, GitHub. Each registers a `Connection`.
 5. Markdown and code blocks rendered as JavaFX nodes; selectable message text.
