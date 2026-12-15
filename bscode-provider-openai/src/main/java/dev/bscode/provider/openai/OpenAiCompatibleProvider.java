@@ -217,7 +217,9 @@ public class OpenAiCompatibleProvider implements ModelProvider, Connection {
 
     /** May block on the keychain: call it off the FX thread. */
     HttpRequest.Builder requestBuilder(String path) throws IOException {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(baseUri.resolve(path));
+        URI uri = baseUri.resolve(path);
+        HttpRequest.Builder builder = HttpRequest.newBuilder(uri);
+        network.proxyHeaders(uri).forEach(builder::header); // the JDK sends them to the proxy only
         try {
             SecretRefs.resolve(config.apiKey(), secretStore.get())
                     .ifPresent(key -> builder.header("Authorization", "Bearer " + key.strip()));

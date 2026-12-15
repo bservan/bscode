@@ -160,6 +160,7 @@ final class ConnectionsView {
             case CHECKING -> MSG.get("connections.state.checking");
             case CONNECTED -> MSG.get("connections.state.connected");
             case AUTH_FAILED -> MSG.get("connections.state.auth");
+            case PROXY_AUTH_FAILED -> MSG.get("connections.state.proxy.auth");
             case UNREACHABLE -> MSG.get("connections.state.unreachable");
             case UNTRUSTED -> MSG.get("connections.state.untrusted");
             case FAILED -> MSG.get("connections.state.failed");
@@ -171,7 +172,7 @@ final class ConnectionsView {
         return switch (state) {
             case CONNECTED -> Tone.SUCCESS;
             case CHECKING -> Tone.ACCENT;
-            case AUTH_FAILED, UNREACHABLE, FAILED -> Tone.DANGER;
+            case AUTH_FAILED, PROXY_AUTH_FAILED, UNREACHABLE, FAILED -> Tone.DANGER;
             case UNTRUSTED -> Tone.WARNING;
             case UNKNOWN, DISABLED -> Tone.NEUTRAL;
         };
@@ -181,6 +182,7 @@ final class ConnectionsView {
     static String hint(State state) {
         return switch (state) {
             case AUTH_FAILED -> MSG.get("connections.hint.auth");
+            case PROXY_AUTH_FAILED -> MSG.get("connections.hint.proxy.auth");
             case UNREACHABLE -> MSG.get("connections.hint.unreachable");
             case UNTRUSTED -> MSG.get("connections.hint.untrusted");
             default -> null;
@@ -311,7 +313,8 @@ final class ConnectionsView {
             hint.setText(h == null ? "" : h);
             show(hint.getParent(), h != null);
             network.setText(MSG.get("connections.network"));
-            show(network, (s.state() == State.UNREACHABLE || s.state() == State.UNTRUSTED) && page.canOpenSettings());
+            show(network, (s.state() == State.UNREACHABLE || s.state() == State.UNTRUSTED
+                    || s.state() == State.PROXY_AUTH_FAILED) && page.canOpenSettings());
 
             String title = safe(connection::resourcesTitle);
             List<String> items = s.resources();

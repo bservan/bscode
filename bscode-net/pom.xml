@@ -15,6 +15,7 @@
 
   <dependencies>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><type>test-jar</type><scope>test</scope></dependency>
   </dependencies>

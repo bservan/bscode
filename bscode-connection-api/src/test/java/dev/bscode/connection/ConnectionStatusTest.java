@@ -22,6 +22,7 @@ class ConnectionStatusTest {
         assertEquals(State.AUTH_FAILED, ConnectionStatus.stateOf(new HttpStatusException(401, "no", "")));
         assertEquals(State.AUTH_FAILED, ConnectionStatus.stateOf(new HttpStatusException(403, "no", "")));
         assertEquals(State.FAILED, ConnectionStatus.stateOf(new HttpStatusException(500, "boom", "")));
+        assertEquals(State.PROXY_AUTH_FAILED, ConnectionStatus.stateOf(new HttpStatusException(407, "proxy", "")));
         assertEquals(State.UNREACHABLE, ConnectionStatus.stateOf(new ConnectException("refused")));
         assertEquals(State.UNREACHABLE, ConnectionStatus.stateOf(new IOException("x", new UnknownHostException("h"))));
         assertEquals(State.UNREACHABLE, ConnectionStatus.stateOf(new HttpConnectTimeoutException("slow")));

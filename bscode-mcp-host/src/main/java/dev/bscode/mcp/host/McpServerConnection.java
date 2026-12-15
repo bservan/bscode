@@ -416,14 +416,19 @@ public class McpServerConnection implements ToolProvider, Connection {
         }
     }
 
+    /** The token header, and the proxy's sign-in when it wants one (the JDK sends that to the proxy only). */
     private McpSyncHttpClientRequestCustomizer tokenHeader() throws Exception {
+        // Read the proxy password now, on the connecting thread, not on the SDK's I/O threads.
+        network.proxyHeaders(URI.create(requireUrl()));
         Optional<String> token = token();
-        if (token.isEmpty()) {
-            return (builder, method, endpoint, body, context) -> { };
-        }
         String header = config.tokenHeader().isBlank() ? "Authorization" : config.tokenHeader().strip();
-        String value = headerValue(header, token.get());
-        return (builder, method, endpoint, body, context) -> builder.setHeader(header, value);
+        String value = token.map(t -> headerValue(header, t)).orElse(null);
+        return (builder, method, endpoint, body, context) -> {
+            network.proxyHeaders(endpoint).forEach(builder::setHeader);
+            if (value != null) {
+                builder.setHeader(header, value);
+            }
+        };
     }
 
     static String headerValue(String header, String token) {

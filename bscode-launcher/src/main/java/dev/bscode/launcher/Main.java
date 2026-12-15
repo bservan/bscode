@@ -42,6 +42,11 @@ public final class Main {
         if (System.getProperty("java.net.useSystemProxies") == null) {
             System.setProperty("java.net.useSystemProxies", "true");
         }
+        // Proxies that ask for a user name and password (Settings → Network) use Basic authentication;
+        // the JDK refuses it inside HTTPS tunnels (CONNECT) unless this is emptied. Also read once.
+        if (System.getProperty("jdk.http.auth.tunneling.disabledSchemes") == null) {
+            System.setProperty("jdk.http.auth.tunneling.disabledSchemes", "");
+        }
         Path home = Path.of(System.getProperty("bscode.home", ".")).toAbsolutePath().normalize();
         Path data = Path.of(System.getProperty("bscode.data",
                 Path.of(System.getProperty("user.home"), ".bscode").toString())).toAbsolutePath().normalize();

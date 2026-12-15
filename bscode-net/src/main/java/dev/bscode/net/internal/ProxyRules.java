@@ -3,10 +3,13 @@ package dev.bscode.net.internal;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.PasswordAuthentication;
 import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.SocketAddress;
 import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,11 +34,14 @@ final class ProxyRules extends ProxySelector {
     private final Proxy manual;
     private final List<String> bypass;
     private final Map<String, Proxy> fromEnvironment; // scheme → proxy (system mode)
+    /** Credentials from the variables' URLs ({@code http://user:password@host:port}), by "host:port". */
+    private final Map<String, PasswordAuthentication> environmentCredentials;
     private final ProxySelector system;
 
     private ProxyRules(String mode, Proxy manual, List<String> bypass, Map<String, Proxy> fromEnvironment,
-            ProxySelector system) {
+            Map<String, PasswordAuthentication> environmentCredentials, ProxySelector system) {
         this.mode = mode;
+        this.environmentCredentials = environmentCredentials;
         this.manual = manual;
         this.bypass = bypass;
         this.fromEnvironment = fromEnvironment;
@@ -50,25 +56,32 @@ final class ProxyRules extends ProxySelector {
         List<String> bypass = new ArrayList<>(settings.bypass());
         switch (settings.proxy()) {
             case NetworkConfig.PROXY_NONE -> {
-                return new ProxyRules(NetworkConfig.PROXY_NONE, null, bypass, Map.of(), null);
+                return new ProxyRules(NetworkConfig.PROXY_NONE, null, bypass, Map.of(), Map.of(), null);
             }
             case NetworkConfig.PROXY_MANUAL -> {
                 if (settings.proxyHost().isEmpty()) {
-                    return new ProxyRules(NetworkConfig.PROXY_NONE, null, bypass, Map.of(), null);
+                    return new ProxyRules(NetworkConfig.PROXY_NONE, null, bypass, Map.of(), Map.of(), null);
                 }
                 Proxy proxy = new Proxy(Proxy.Type.HTTP,
                         InetSocketAddress.createUnresolved(settings.proxyHost(), settings.proxyPort()));
-                return new ProxyRules(NetworkConfig.PROXY_MANUAL, proxy, bypass, Map.of(), null);
+                return new ProxyRules(NetworkConfig.PROXY_MANUAL, proxy, bypass, Map.of(), Map.of(), null);
             }
             default -> {
                 Map<String, Proxy> fromEnv = new LinkedHashMap<>();
-                envProxy(env, "https_proxy").or(() -> envProxy(env, "all_proxy")).ifPresent(p -> fromEnv.put("https", p));
-                envProxy(env, "http_proxy").or(() -> envProxy(env, "all_proxy")).ifPresent(p -> fromEnv.put("http", p));
+                Map<String, PasswordAuthentication> credentials = new LinkedHashMap<>();
+                for (String scheme : List.of("https", "http")) {
+                    envProxy(env, scheme + "_proxy").or(() -> envProxy(env, "all_proxy")).ifPresent(p -> {
+                        fromEnv.put(scheme, p.proxy());
+                        if (p.credentials() != null) {
+                            credentials.put(key((InetSocketAddress) p.proxy().address()), p.credentials());
+                        }
+                    });
+                }
                 String noProxy = envValue(env, "no_proxy");
                 if (noProxy != null) {
                     bypass.addAll(NetworkSettings.clean(new String[] {noProxy}));
                 }
-                return new ProxyRules(NetworkConfig.PROXY_SYSTEM, null, bypass, fromEnv, system);
+                return new ProxyRules(NetworkConfig.PROXY_SYSTEM, null, bypass, fromEnv, credentials, system);
             }
         }
     }
@@ -82,6 +95,19 @@ final class ProxyRules extends ProxySelector {
             return "environment " + fromEnvironment;
         }
         return mode;
+    }
+
+    /** The user name and password in the variable that named this proxy, if any. */
+    PasswordAuthentication environmentCredentials(String host, int port) {
+        return environmentCredentials.get(key(host, port));
+    }
+
+    private static String key(InetSocketAddress address) {
+        return key(address.getHostString(), address.getPort());
+    }
+
+    private static String key(String host, int port) {
+        return strip(host.toLowerCase(Locale.ROOT)) + ":" + port;
     }
 
     boolean isManual() {
@@ -174,6 +200,10 @@ final class ProxyRules extends ProxySelector {
         return false;
     }
 
+    private static String decode(String text) {
+        return URLDecoder.decode(text.replace("+", "%2B"), StandardCharsets.UTF_8);
+    }
+
     private static String strip(String host) {
         return host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
     }
@@ -186,8 +216,11 @@ final class ProxyRules extends ProxySelector {
         return v == null || v.isBlank() ? null : v.strip();
     }
 
-    /** {@code http://user:pass@host:port/} or {@code host:port}; credentials are not supported here. */
-    private static Optional<Proxy> envProxy(Map<String, String> env, String lowerName) {
+    private record EnvProxy(Proxy proxy, PasswordAuthentication credentials) {
+    }
+
+    /** {@code http://user:password@host:port/} or {@code host:port}; user and password are percent-decoded. */
+    private static Optional<EnvProxy> envProxy(Map<String, String> env, String lowerName) {
         String value = envValue(env, lowerName);
         if (value == null) {
             return Optional.empty();
@@ -200,7 +233,16 @@ final class ProxyRules extends ProxySelector {
             int port = uri.getPort() > 0 ? uri.getPort() : "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
             Proxy.Type type = uri.getScheme() != null && uri.getScheme().toLowerCase(Locale.ROOT).startsWith("socks")
                     ? Proxy.Type.SOCKS : Proxy.Type.HTTP;
-            return Optional.of(new Proxy(type, InetSocketAddress.createUnresolved(uri.getHost(), port)));
+            Proxy proxy = new Proxy(type, InetSocketAddress.createUnresolved(uri.getHost(), port));
+            PasswordAuthentication credentials = null;
+            String userInfo = uri.getRawUserInfo();
+            if (userInfo != null && !userInfo.isEmpty()) {
+                int colon = userInfo.indexOf(':');
+                String user = decode(colon < 0 ? userInfo : userInfo.substring(0, colon));
+                String password = colon < 0 ? "" : decode(userInfo.substring(colon + 1));
+                credentials = new PasswordAuthentication(user, password.toCharArray());
+            }
+            return Optional.of(new EnvProxy(proxy, credentials));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

@@ -1,6 +1,7 @@
 package dev.bscode.net.internal;
 
 import org.osgi.service.metatype.annotations.AttributeDefinition;
+import org.osgi.service.metatype.annotations.AttributeType;
 import org.osgi.service.metatype.annotations.ObjectClassDefinition;
 import org.osgi.service.metatype.annotations.Option;
 
@@ -27,6 +28,13 @@ import dev.bscode.i18n.I18n;
 
     @AttributeDefinition(name = "%net.proxy.port", min = "1", max = "65535")
     int proxyPort() default 8080;
+
+    @AttributeDefinition(name = "%net.proxy.user", description = "%net.proxy.user.description", required = false)
+    String proxyUser() default "";
+
+    @AttributeDefinition(name = "%net.proxy.password", type = AttributeType.PASSWORD,
+            description = "%net.proxy.password.description", required = false)
+    String proxyPassword() default "";
 
     @AttributeDefinition(name = "%net.proxy.bypass", description = "%net.proxy.bypass.description", required = false)
     String[] proxyBypass() default {};

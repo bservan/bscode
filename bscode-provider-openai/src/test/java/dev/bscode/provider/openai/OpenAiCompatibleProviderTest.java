@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.reflect.Proxy;
+import java.net.ProxySelector;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -112,13 +113,19 @@ class OpenAiCompatibleProviderTest {
                 });
     }
 
+    private final DirectNetwork network = new DirectNetwork();
+
     private OpenAiCompatibleProvider provider(String apiKey, SecretStore store) {
+        return provider(apiKey, store, baseUrl());
+    }
+
+    private OpenAiCompatibleProvider provider(String apiKey, SecretStore store, String url) {
         Map<String, Object> values = new HashMap<>();
         values.put("providerId", "test");
-        values.put("baseUrl", baseUrl());
+        values.put("baseUrl", url);
         values.put("apiKey", apiKey);
         provider = new OpenAiCompatibleProvider();
-        provider.network = new DirectNetwork();
+        provider.network = network;
         if (store != null) {
             provider.setSecretStore(store);
         }
@@ -501,6 +508,31 @@ class OpenAiCompatibleProviderTest {
 
         server.stop(0);
         assertEquals(ConnectionStatus.State.UNREACHABLE, p.check().state());
+    }
+
+    @Test
+    void aProxyGetsItsSignInAndARefusalShowsAsSuch() throws Exception {
+        // The fake server plays the proxy: the JDK sends it the absolute URL and the proxy headers.
+        network.proxy = ProxySelector.of(server.getAddress());
+        network.headers = Map.of("Proxy-Authorization", "Basic YWxpY2U6c2VjcmV0");
+        List<String> signIns = Collections.synchronizedList(new ArrayList<>());
+        handler = (ex, body) -> {
+            String auth = ex.getRequestHeaders().getFirst("Proxy-Authorization");
+            signIns.add(auth);
+            if ("Basic YWxpY2U6c2VjcmV0".equals(auth)) {
+                plain(ex, 200, "{\"data\":[{\"id\":\"m\"}]}");
+            } else {
+                ex.getResponseHeaders().add("Proxy-Authenticate", "Basic realm=\"corp\"");
+                plain(ex, 407, "sign in first");
+            }
+        };
+        OpenAiCompatibleProvider p = provider(null, null, "http://models.test/v1");
+        assertEquals(ConnectionStatus.State.CONNECTED, p.check().state());
+        assertEquals(List.of("Basic YWxpY2U6c2VjcmV0"), signIns);
+
+        network.headers = Map.of("Proxy-Authorization", "Basic d3Jvbmc=");
+        assertEquals(ConnectionStatus.State.PROXY_AUTH_FAILED, p.check().state());
+        assertEquals(2, signIns.size(), "407 is not retried");
     }
 
     @Test

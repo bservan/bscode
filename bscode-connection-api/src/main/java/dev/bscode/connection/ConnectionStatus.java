@@ -33,6 +33,8 @@ public record ConnectionStatus(State state, String message, List<String> resourc
         CONNECTED,
         /** The server refused the credentials (HTTP 401/403, wrong token). */
         AUTH_FAILED,
+        /** The proxy refused the sign-in (HTTP 407): Settings → Network → proxy user name and password. */
+        PROXY_AUTH_FAILED,
         /** The server could not be reached: wrong address, offline, refused, timed out. */
         UNREACHABLE,
         /** The server's certificate is not trusted (Settings → Network → certificates). */
@@ -68,10 +70,13 @@ public record ConnectionStatus(State state, String message, List<String> resourc
         return new ConnectionStatus(stateOf(error), describe(error), List.of(), Instant.now(), latency);
     }
 
-    /** HTTP 401/403 → auth failed; connection errors → unreachable; TLS → untrusted; else failed. */
+    /** HTTP 401/403 → auth failed; 407 → proxy sign-in failed; connection errors → unreachable; TLS → untrusted; else failed. */
     public static State stateOf(Throwable error) {
         for (Throwable t = error; t != null; t = t.getCause()) {
             if (t instanceof HttpStatusException h) {
+                if (h.status() == 407) {
+                    return State.PROXY_AUTH_FAILED;
+                }
                 return h.isAuthentication() ? State.AUTH_FAILED : State.FAILED;
             }
             if (t instanceof SSLException) {

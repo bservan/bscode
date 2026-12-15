@@ -70,6 +70,9 @@ class ProxyRulesTest {
         assertEquals("direct", chosen(rules, "https://git.corp/"));
         assertEquals("direct", chosen(rules, "https://also.skip/"));
         assertEquals("direct", chosen(rules, "https://localhost/"));
+        assertEquals("user", rules.environmentCredentials("env-proxy", 3128).getUserName());
+        assertEquals("secret", new String(rules.environmentCredentials("ENV-PROXY", 3128).getPassword()));
+        assertEquals(null, rules.environmentCredentials("os-proxy", 3128));
 
         ProxyRules os = ProxyRules.of(settings("system", "", List.of()), Map.of(), OS);
         assertEquals("os-proxy/<unresolved>:3128", chosen(os, "https://api.example.com/"));
