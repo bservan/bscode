@@ -15,7 +15,7 @@
 
   <properties>
     <app.dir>${project.build.directory}/bscode</app.dir>
-    <plugin.artifacts>bscode-provider-openai,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n</plugin.artifacts>
+    <plugin.artifacts>bscode-provider-openai,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n,bscode-provider-xai,bscode-provider-xai-i18n,bscode-provider-deepseek,bscode-provider-deepseek-i18n,bscode-provider-qwen,bscode-provider-qwen-i18n</plugin.artifacts>
     <launcher.artifacts>bscode-launcher,org.apache.felix.framework</launcher.artifacts>
   </properties>
 
@@ -80,6 +80,12 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-connections-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-openai</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-openai-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-xai</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-xai-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-deepseek</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-deepseek-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-qwen</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-qwen-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId></dependency>
     <!-- The MCP SDK, Reactor and SLF4J are embedded in the plugin: keep them out of bundles/. -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
