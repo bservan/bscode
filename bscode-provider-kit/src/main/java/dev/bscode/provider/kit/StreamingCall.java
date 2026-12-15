@@ -77,11 +77,28 @@ public abstract class StreamingCall implements Runnable {
                 // closing to unblock the reader; nothing else to do
             }
         }
+        try {
+            onCancel();
+        } catch (RuntimeException ignored) {
+            // stopping anyway
+        }
         Thread t = thread;
         if (t != null) {
             t.interrupt();
         }
         fail(new CancellationException("Cancelled"));
+    }
+
+    /**
+     * Stops what a call that doesn't use {@link #send} has open (an SDK's stream), so that a blocked read
+     * ends. Called once from {@link #cancel()}, on the cancelling thread. The default does nothing.
+     */
+    protected void onCancel() {
+    }
+
+    /** For calls that don't use {@link #send}: the server answered, the connection works. */
+    protected final void connected() {
+        provider.chatSucceeded();
     }
 
     private void fail(Throwable error) {
