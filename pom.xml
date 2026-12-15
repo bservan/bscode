@@ -19,6 +19,12 @@
     <module>bscode-audit-api</module>
     <module>bscode-audit</module>
     <module>bscode-audit-i18n</module>
+    <module>bscode-data-api</module>
+    <module>bscode-data-jdbc</module>
+    <module>bscode-data-jdbc-i18n</module>
+    <module>bscode-data-sqlite</module>
+    <module>bscode-conversation-api</module>
+    <module>bscode-conversation-store</module>
     <module>bscode-ui-kit</module>
     <module>bscode-ui-kit-i18n</module>
     <module>bscode-core-agent</module>
@@ -97,6 +103,12 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-jdbc</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-jdbc-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-sqlite</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-store</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-launcher</artifactId><version>${project.version}</version></dependency>
@@ -111,6 +123,10 @@
       <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.annotation.versioning</artifactId><version>1.1.2</version><scope>provided</scope></dependency>
       <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.metatype</artifactId><version>1.4.1</version><scope>provided</scope></dependency>
       <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.cm</artifactId><version>1.6.1</version><scope>provided</scope></dependency>
+      <!-- OSGi JDBC: the DataSourceFactory service; deployed as a bundle (bscode-dist) -->
+      <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.jdbc</artifactId><version>1.1.0</version></dependency>
+      <!-- SQLite driver, an OSGi bundle with native libraries for every desktop OS -->
+      <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId><version>3.55.0.0</version></dependency>
 
       <!-- JavaFX comes from the runtime (module path), exported by the system bundle -->
       <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><version>${javafx.version}</version><scope>provided</scope></dependency>

@@ -41,6 +41,14 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit</artifactId></dependency>
+    <!-- data: the OSGi JDBC API, the SQLite driver, the data layer, saved conversations -->
+    <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.jdbc</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-jdbc</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-sqlite</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-store</artifactId></dependency>
     <!-- MCP SDK with Reactor and JSpecify as bundles. slf4j-api is left out: bscode-logging exports it. -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><exclusions><exclusion><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId></dependency>
@@ -55,6 +63,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-jdbc-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-secret-keychain-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit-i18n</artifactId></dependency>
