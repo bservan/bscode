@@ -45,6 +45,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   removed or reordered lines are detected at start-up. Kept 90 days by default (Settings → Audit log).
 - Reusable library bundles split out of the MCP host: `bscode-process` (command lines, stopping process
   trees) and `bscode-mcp-json` (JSON for the MCP SDK).
+- Conversations are saved as they go (titled from the first message) and listed beside the chat,
+  newest first; open one to continue it, rename or delete it from its context menu. Without the
+  storage bundles the chat still works, it just doesn't save.
+- Data layer for plugins: each bundle gets its own database with versioned schema migrations,
+  transactions and pooled connections (`bscode-data-api`, `bscode-data-jdbc`). SQLite by default
+  (`<data>/db/<name>.db`, `bscode-data-sqlite`); another JDBC driver can be plugged in.
 - Languages: English, Turkish, German, French and Spanish, for the UI, the Settings forms and the logs
   (Settings → Language, or the system language; changes apply immediately, an open chat is kept). Each bundle's
   translations are in its own `<bundle>-i18n` fragment, which can be added, updated or removed while

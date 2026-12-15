@@ -38,7 +38,19 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   Reactor, Jackson) are deployed to `bundles/` as they are. Prefer a library's own OSGi service
   mechanism over bypassing it (the MCP SDK's `McpJsonMapperSupplier` / `JsonSchemaValidatorSupplier`
   come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
-  `bscode-audit-api`.
+  `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`.
+- **Storing data.** A bundle gets its own database from the bundle-scoped `Databases` service
+  (`bscode-data-api`): `open(name, Schema)` returns a `Database`; work runs in a transaction through
+  `read`/`write`/`execute` and a `Session` (query, update, batch, execute; `Row`, `RowMapper`). One
+  database per area of data, named after it (`conversations` → `<bscode.data>/db/conversations.db`);
+  never open another bundle's database. A `Schema` is `Migration`s 1, 2, 3…: never change a released
+  one, add the next. Write plain SQL that SQLite, PostgreSQL, MySQL and H2 all accept: the driver is
+  swappable (`bscode-data-jdbc` takes any `DataSourceFactory`; `factory.target` in
+  `conf/dev.bscode.data.jdbc.cfg`), and only `bscode-data-sqlite` knows SQLite. `Instant`s are stored as
+  epoch milliseconds, enums by name; ids are UUID strings (no generated keys). Every call blocks (never
+  on the FX thread), and a transaction must not start another on the same database. A feature's store
+  is its own API + implementation pair (`bscode-conversation-api` / `-store`); UI bundles take it as an
+  OPTIONAL DYNAMIC reference and keep working without it. `Page`/`PageRequest` for long lists.
 - **Logging:** use `System.Logger` (or SLF4J); `bscode-logging` routes everything (JUL, SLF4J, OSGi Log
   Service) to the console and `<bscode.data>/logs/bscode.log`; levels in `conf/dev.bscode.logging.cfg`.
 - **Translations (i18n).** Every text a person reads (UI, Settings forms, INFO/WARN/ERROR logs, errors
@@ -144,6 +156,14 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   field; the import range pins the SDK minor version, and a test fails if the field moves.
 - "System" theme reads the OS light/dark preference once (gsettings / `defaults` / registry):
   JavaFX 21 has no live color-scheme API (that needs JavaFX 22+).
+- sqlite-jdbc (3.55) is an OSGi bundle with native libraries for every desktop OS (extracted to
+  `java.io.tmpdir` on first use), but registers no OSGi `DataSourceFactory`: `bscode-data-sqlite`
+  does, with WAL, `foreign_keys`, `synchronous=NORMAL` and a 10 s busy timeout. `org.osgi.service.jdbc`
+  is deployed as a bundle. sqlite-jdbc's optional `org.slf4j [1.7,2)` import stays unwired (we export 2.x).
+- SQLite has one writer: two transactions that both read, then write, fail with `SQLITE_BUSY`
+  immediately (the busy timeout doesn't help a lock upgrade). `bscode-data-jdbc` therefore lets one
+  write transaction per database run at a time (`Pool.writeLock`); reads run alongside (WAL).
+  `concurrentWritesDoNotLoseUpdates` fails without the lock.
 
 ## Testing
 
@@ -163,6 +183,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     retention. Agent and keychain audit events with fakes (`AgentAuditTest`, `AuditedSecretStoreTest`).
   - `bscode-ui-kit`: themes, stylesheet rules (no `#hex` colors in `base.css`, every `-bs-*` color it
     uses is defined), WCAG contrast of every built-in theme and accent.
+  - `bscode-data-jdbc`: migrations (once, in order, failed ones roll back, newer databases refused),
+    commit/rollback, parameter and column types, concurrent writes, pool limit and timeout, handles
+    and release, all against real SQLite files. `bscode-data-sqlite`: file location, pragmas, names.
+    `bscode-conversation-store`: on the real stack (data-jdbc over data-sqlite): messages with tool
+    calls round-trip, paging, rename, delete, restart.
   - Not unit-tested: JavaFX views, keychain backends, the launcher; test those by hand as below.
 - A test that passed on its first run proves little: break the code on purpose once and see it fail.
 - For manual end-to-end tests, run `python3 dev/fake-openai-server.py 18080 /tmp/requests.log`
@@ -175,6 +200,12 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   from `mvn dependency:build-classpath -pl bscode-mcp-host -Dmdep.includeScope=test` plus `target/classes`
   and `target/test-classes`). Ask the user before running servers from npm/PyPI (`npx -y`, `uvx`).
 - Set `BSCODE_JAVA_OPTS=-Dbscode.data=<tmp dir>` to keep test runs out of `~/.bscode`.
+- To click and type in the app without touching the user's desktop, run the copy on a nested X server:
+  `Xephyr :5 -screen 1280x860 -ac -nolisten tcp &`, then start it with
+  `env -u WAYLAND_DISPLAY DISPLAY=:5 GDK_BACKEND=x11 ./bscode.sh`; screenshot with
+  `DISPLAY=:5 import -window root x.png`, send input with XTest on `:5`. Wait until the window is up
+  before typing (keys sent earlier hit the navigation). Popups show white corners there (no compositor).
+  Inspect the data read-only: `sqlite3 "file:<data>/db/conversations.db?mode=ro" "SELECT …"`.
 - The user may run the app from `bscode-dist/target/bscode`: run manual tests from a **copy** of it, and
   stop only the process IDs you started (never `pkill`/pattern kills).
 - Tests that store secrets write to the real OS keychain (service `bscode`). Clean up afterwards:
@@ -188,7 +219,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 3. ~~`mcp.host` bundle (MCP Java SDK): one `ToolProvider` per configured MCP server~~ (done 2026-12-15; stdio,
    Streamable HTTP, legacy SSE; Windows untested; no OAuth yet, tokens only). Next: ready-made GitLab/Jira/
    Confluence entries, "always allow" in the approval dialog, connection status visible in the UI.
-4. Conversation storage (SQLite).
+4. ~~Conversation storage (SQLite)~~ (done 2026-12-15: data layer, conversation store, list beside the chat
+   with open, rename, delete). Not kept yet: whether a tool result was an error, notes ("Stopped.").
+   Next: search (SQLite full-text search), export.
 5. Markdown and code blocks rendered as JavaFX nodes; selectable message text.
 6. Plugin manager page + remote repository with signed bundles.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).

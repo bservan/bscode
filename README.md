@@ -49,12 +49,17 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-logging` | library bundle | One log for everything: SLF4J (it exports `org.slf4j`), `java.util.logging`, `System.Logger` and the OSGi Log Service, to the console and `<data>/logs/bscode.log` |
 | `bscode-audit-api` | library bundle | `AuditLog` service and `AuditEvent`: how bundles report security-relevant actions |
 | `bscode-audit` | core bundle | Writes the audit log (`<data>/audit/audit-<date>.jsonl`, hash-chained); records settings and plugin changes itself |
+| `bscode-data-api` | library bundle | Data access: `Databases` → `Database` → `Session` transactions, `Schema`/`Migration`, `Row`, `Page` |
+| `bscode-data-jdbc` | library bundle | `Databases` over any JDBC driver's OSGi `DataSourceFactory`: connection pools, transactions, migrations |
+| `bscode-data-sqlite` | library bundle | The SQLite driver as a `DataSourceFactory`: one file per database in `<data>/db/` |
+| `bscode-conversation-api` | library bundle | `ConversationStore` service and the records it exchanges |
+| `bscode-conversation-store` | core bundle | Keeps conversations in the `conversations` database |
 | `bscode-process` | library bundle | Command-line splitting, stopping a whole process tree |
 | `bscode-mcp-json` | library bundle | JSON mapper and schema validator services for the MCP Java SDK |
 | `bscode-mcp-host` | plugin | Connects to MCP servers (local programs over stdio, remote servers over HTTP) and offers their tools to the agent |
 | `bscode-core-agent` | core bundle | `AgentService`: the model → tools → model loop, approvals, cancellation |
 | `bscode-ui-shell` | core bundle | Main window; shows every `UiContribution` service in the navigation |
-| `bscode-ui-chat` | core bundle | Chat page and the tool-approval dialog |
+| `bscode-ui-chat` | core bundle | Chat page with the saved conversations, and the tool-approval dialog |
 | `bscode-ui-settings` | core bundle | Settings page: forms generated from each bundle's Metatype; writes `conf/*.cfg` |
 | `bscode-secret-keychain` | core bundle | `SecretStore` backed by the OS keychain (registered only if one exists) |
 | `bscode-provider-openai` | plugin | `ModelProvider` for OpenAI-compatible servers (one per factory config) |
