@@ -37,6 +37,11 @@ public final class Main {
     }
 
     public static void main(String[] args) throws Exception {
+        // The JDK reads this once, when the default ProxySelector is first used: set it before anything
+        // goes online, so that Settings → Network → "system" follows the OS proxy settings.
+        if (System.getProperty("java.net.useSystemProxies") == null) {
+            System.setProperty("java.net.useSystemProxies", "true");
+        }
         Path home = Path.of(System.getProperty("bscode.home", ".")).toAbsolutePath().normalize();
         Path data = Path.of(System.getProperty("bscode.data",
                 Path.of(System.getProperty("user.home"), ".bscode").toString())).toAbsolutePath().normalize();
