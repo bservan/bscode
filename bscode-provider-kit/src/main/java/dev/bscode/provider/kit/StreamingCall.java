@@ -139,7 +139,8 @@ public abstract class StreamingCall implements Runnable {
             try (InputStream in = body) {
                 error = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
-            throw new HttpStatusException(response.statusCode(), provider.chatError(response.statusCode(), error), error);
+            throw new HttpStatusException(provider.effectiveStatus(response.statusCode(), error),
+                    provider.chatError(response.statusCode(), error), error);
         }
         provider.chatSucceeded();
         return body;

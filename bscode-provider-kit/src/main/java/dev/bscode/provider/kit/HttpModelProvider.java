@@ -114,6 +114,14 @@ public abstract class HttpModelProvider implements ModelProvider, Connection {
     }
 
     /**
+     * The status an error answer stands for. Servers that answer a wrong API key with 400 (Gemini) map
+     * it to 401 here, so it shows as "sign-in failed". The default: the status as it came.
+     */
+    protected int effectiveStatus(int status, String body) {
+        return status;
+    }
+
+    /**
      * The readable part of an error body: the {@code error.message} (or {@code message}) of a JSON body,
      * otherwise the body shortened.
      */
@@ -279,7 +287,7 @@ public abstract class HttpModelProvider implements ModelProvider, Connection {
         HttpRequest request = request(path).timeout(LIST_TIMEOUT).header("Accept", "application/json").GET().build();
         HttpResponse<String> response = Retries.send(http, request, HttpResponse.BodyHandlers.ofString(), RetryPolicy.DEFAULT);
         if (response.statusCode() / 100 != 2) {
-            throw new HttpStatusException(response.statusCode(),
+            throw new HttpStatusException(effectiveStatus(response.statusCode(), response.body()),
                     MSG.get("provider.models.http", response.statusCode(), errorDetail(response.body())), response.body());
         }
         return json.readTree(response.body());
