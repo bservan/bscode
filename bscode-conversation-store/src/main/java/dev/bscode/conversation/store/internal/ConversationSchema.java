@@ -38,6 +38,15 @@ final class ConversationSchema {
                         + "arguments TEXT NOT NULL, "
                         + "PRIMARY KEY (conversation_id, seq, idx), "
                         + "FOREIGN KEY (conversation_id, seq) REFERENCES message (conversation_id, seq) ON DELETE CASCADE)");
+            }),
+            Migration.of(2, "provider data kept with answers (thinking, signatures)", s -> {
+                s.execute("CREATE TABLE message_data ("
+                        + "conversation_id VARCHAR(36) NOT NULL, "
+                        + "seq INTEGER NOT NULL, "
+                        + "name VARCHAR(100) NOT NULL, "
+                        + "data_value TEXT NOT NULL, "
+                        + "PRIMARY KEY (conversation_id, seq, name), "
+                        + "FOREIGN KEY (conversation_id, seq) REFERENCES message (conversation_id, seq) ON DELETE CASCADE)");
             }));
 
     private ConversationSchema() {

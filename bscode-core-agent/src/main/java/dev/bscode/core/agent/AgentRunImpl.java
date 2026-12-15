@@ -102,7 +102,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
 
             ChatResult answer = callModel(provider, chatRequest);
 
-            ChatMessage assistant = ChatMessage.assistant(answer.text(), answer.toolCalls());
+            ChatMessage assistant = ChatMessage.assistant(answer); // with its provider data
             conversation.add(assistant);
             added.add(assistant);
             listener.onAssistantMessage(assistant);

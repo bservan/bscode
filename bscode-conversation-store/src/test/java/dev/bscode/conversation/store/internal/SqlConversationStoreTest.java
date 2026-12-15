@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.bscode.api.agent.ModelRef;
 import dev.bscode.api.model.ChatMessage;
+import dev.bscode.api.model.FinishReason;
+import dev.bscode.api.model.ChatResult;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.conversation.Conversation;
 import dev.bscode.conversation.ConversationStore;
@@ -134,9 +137,24 @@ class SqlConversationStoreTest {
     }
 
     @Test
+    void providerDataComesBackWithItsMessage() {
+        ConversationSummary c = store.create("thinking", GEMMA);
+        ChatMessage answer = ChatMessage.assistant(new ChatResult("", List.of(new ToolCall("c1", "t", "{}")),
+                FinishReason.TOOL_CALLS, Map.of("anthropic", "[{\"type\":\"thinking\",\"signature\":\"s1\"}]",
+                        "gemini", "{\"c1\":\"sig\"}")));
+        store.append(c.id(), null, List.of(ChatMessage.user("hi"), answer, ChatMessage.toolResult("c1", "ok")));
+
+        List<ChatMessage> loaded = store.load(c.id()).orElseThrow().messages();
+
+        assertEquals(answer, loaded.get(1));
+        assertEquals(Map.of(), loaded.get(0).providerData());
+    }
+
+    @Test
     void deleteRemovesTheMessagesToo() {
         ConversationSummary a = store.create("a", null);
-        store.append(a.id(), null, List.of(ChatMessage.assistant("", List.of(new ToolCall("c1", "t", "{}"))),
+        store.append(a.id(), null, List.of(ChatMessage.assistant(new ChatResult("", List.of(new ToolCall("c1", "t", "{}")),
+                FinishReason.TOOL_CALLS, Map.of("test", "data"))),
                 ChatMessage.toolResult("c1", "ok")));
         assertTrue(store.delete(a.id()));
         assertFalse(store.delete(a.id()));

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -22,8 +23,11 @@ import dev.bscode.api.agent.AgentRun;
 import dev.bscode.api.agent.ModelRef;
 import dev.bscode.api.model.ChatMessage;
 import dev.bscode.api.model.ChatRequest;
+import dev.bscode.api.model.ChatResult;
+import dev.bscode.api.model.FinishReason;
 import dev.bscode.api.model.Role;
 import dev.bscode.api.tool.RiskLevel;
+import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolResult;
 import dev.bscode.core.agent.Fakes.FakeTools;
 import dev.bscode.core.agent.Fakes.HangingProvider;
@@ -93,6 +97,26 @@ class AgentServiceImplTest {
         assertEquals(3, result.newMessages().size());
         assertEquals("done: 42", result.newMessages().get(2).content());
         assertEquals(List.of("step 1", "call lookup", "result lookup", "step 2"), recorder.events);
+    }
+
+    @Test
+    void providerDataComesBackWithTheAssistantMessage() throws Exception {
+        // Like Claude's thinking blocks or Gemini's thought signatures: needed on the next call.
+        ScriptedProvider provider = new ScriptedProvider("p", request -> {
+            ChatMessage last = request.messages().get(request.messages().size() - 1);
+            return last.role() == Role.TOOL ? text("done")
+                    : new ChatResult("", List.of(new ToolCall("c1", "lookup", "{}")), FinishReason.TOOL_CALLS,
+                            Map.of("test", "signature-1"));
+        });
+        service.addModelProvider(provider);
+        service.addToolProvider(new FakeTools("lookup", RiskLevel.READ_ONLY, call -> ToolResult.ok("42")));
+
+        AgentResult result = run("p", new Recorder());
+
+        assertEquals(Map.of("test", "signature-1"), result.newMessages().get(0).providerData());
+        ChatMessage replayed = provider.requests.get(1).messages().stream()
+                .filter(m -> m.role() == Role.ASSISTANT).findFirst().orElseThrow();
+        assertEquals("signature-1", replayed.providerData().get("test"));
     }
 
     @Test

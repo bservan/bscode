@@ -81,6 +81,7 @@ public class SqlConversationStore implements ConversationStore {
                     r -> r.isNull("last") ? 0 : r.getInt("last") + 1, id).orElse(0);
             List<Object[]> rows = new ArrayList<>();
             List<Object[]> calls = new ArrayList<>();
+            List<Object[]> data = new ArrayList<>();
             for (ChatMessage m : messages) {
                 int seq = next++;
                 rows.add(new Object[] {id, seq, m.role(), m.content(), m.toolCallId(), now});
@@ -88,11 +89,13 @@ public class SqlConversationStore implements ConversationStore {
                     ToolCall call = m.toolCalls().get(i);
                     calls.add(new Object[] {id, seq, i, call.id(), call.name(), call.arguments()});
                 }
+                m.providerData().forEach((name, value) -> data.add(new Object[] {id, seq, name, value}));
             }
             s.batch("INSERT INTO message (conversation_id, seq, role, content, tool_call_id, created_at) "
                     + "VALUES (?, ?, ?, ?, ?, ?)", rows);
             s.batch("INSERT INTO tool_call (conversation_id, seq, idx, call_id, name, arguments) VALUES (?, ?, ?, ?, ?, ?)",
                     calls);
+            s.batch("INSERT INTO message_data (conversation_id, seq, name, data_value) VALUES (?, ?, ?, ?)", data);
             return true;
         });
     }
@@ -117,9 +120,14 @@ public class SqlConversationStore implements ConversationStore {
                     .add(new ToolCall(r.getString("call_id"), r.getString("name"), r.getString("arguments")));
             return null;
         }, id);
+        Map<Integer, Map<String, String>> data = new HashMap<>();
+        s.query("SELECT seq, name, data_value FROM message_data WHERE conversation_id = ?", r -> {
+            data.computeIfAbsent(r.getInt("seq"), k -> new HashMap<>()).put(r.getString("name"), r.getString("data_value"));
+            return null;
+        }, id);
         return s.query("SELECT seq, role, content, tool_call_id FROM message WHERE conversation_id = ? ORDER BY seq",
                 r -> new ChatMessage(r.getEnum("role", Role.class), r.getString("content"),
-                        calls.get(r.getInt("seq")), r.getString("tool_call_id")), id);
+                        calls.get(r.getInt("seq")), r.getString("tool_call_id"), data.get(r.getInt("seq"))), id);
     }
 
     @Override
@@ -132,6 +140,7 @@ public class SqlConversationStore implements ConversationStore {
     public boolean delete(String id) {
         // Children first: the schema cascades too, but not every database enforces foreign keys.
         return db.write(s -> {
+            s.update("DELETE FROM message_data WHERE conversation_id = ?", id);
             s.update("DELETE FROM tool_call WHERE conversation_id = ?", id);
             s.update("DELETE FROM message WHERE conversation_id = ?", id);
             return s.update("DELETE FROM conversation WHERE id = ?", id) > 0;
