@@ -2,9 +2,15 @@ package dev.bscode.ui.chat;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
@@ -12,6 +18,7 @@ import org.osgi.service.component.annotations.ReferencePolicyOption;
 
 import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.AgentService;
+import dev.bscode.conversation.ConversationStore;
 import dev.bscode.api.model.ModelProvider;
 import dev.bscode.api.ui.UiContribution;
 import dev.bscode.ui.kit.Icons;
@@ -24,6 +31,9 @@ public class ChatPage implements UiContribution {
     private static final Messages MSG = Messages.of(ChatPage.class);
 
     private final AtomicReference<AgentService> agent = new AtomicReference<>();
+    private final AtomicReference<ConversationStore> store = new AtomicReference<>();
+    /** Saves and loads, one at a time and in order: a load sees every save queued before it. */
+    private ExecutorService storeWork;
     private final List<ModelProvider> providers = new CopyOnWriteArrayList<>();
     private volatile ChatView view;
 
@@ -35,6 +45,53 @@ public class ChatPage implements UiContribution {
 
     void unsetAgent(AgentService service) {
         agent.compareAndSet(service, null);
+    }
+
+    /** Optional: without a store the chat works, but nothing is saved. */
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
+            policyOption = ReferencePolicyOption.GREEDY)
+    void setStore(ConversationStore service) {
+        store.set(service);
+        storeChanged();
+    }
+
+    void unsetStore(ConversationStore service) {
+        if (store.compareAndSet(service, null)) {
+            storeChanged();
+        }
+    }
+
+    private void storeChanged() {
+        ChatView v = view;
+        if (v != null) {
+            v.storeChanged();
+        }
+    }
+
+    @Activate
+    void activate() {
+        storeWork = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("bscode-chat-store").factory());
+    }
+
+    @Deactivate
+    void deactivate() throws InterruptedException {
+        storeWork.shutdown(); // queued saves still run
+        if (!storeWork.awaitTermination(5, TimeUnit.SECONDS)) {
+            storeWork.shutdownNow();
+        }
+    }
+
+    ConversationStore store() {
+        return store.get();
+    }
+
+    /** Runs storage work off the FX thread, after the work queued before it. */
+    void background(Runnable work) {
+        try {
+            storeWork.execute(work);
+        } catch (RejectedExecutionException e) {
+            // stopping: the view is being disposed
+        }
     }
 
     @Reference(cardinality = ReferenceCardinality.MULTIPLE, policy = ReferencePolicy.DYNAMIC,

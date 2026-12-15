@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 
 import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.AgentListener;
@@ -18,6 +21,9 @@ import dev.bscode.api.model.ModelProvider;
 import dev.bscode.api.model.Role;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolResult;
+import dev.bscode.conversation.Conversation;
+import dev.bscode.conversation.ConversationStore;
+import dev.bscode.conversation.ConversationSummary;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
 import dev.bscode.ui.kit.Texts;
@@ -53,6 +59,8 @@ final class ChatView {
     private static final Messages MSG = Messages.of(ChatView.class);
 
     private static final int MAX_STEPS = 10;
+    private static final int TITLE_LENGTH = 60;
+    private static final Logger LOG = System.getLogger(ChatView.class.getName());
     private static final double COLUMN_WIDTH = 860;
     private static final String SYSTEM_PROMPT =
             "You are a helpful assistant running in the bscode desktop app. Use the available tools when they help.";
@@ -65,7 +73,10 @@ final class ChatView {
     }
 
     private final ChatPage page;
+    /** The conversation list on the left, the chat in the center. */
     private final BorderPane root = new BorderPane();
+    private final BorderPane chat = new BorderPane();
+    private final ConversationList conversations;
     private final ComboBox<ModelChoice> modelBox = new ComboBox<>();
     private final Label status = Ui.badge("", Ui.Tone.NEUTRAL);
     private final VBox column = new VBox(18);
@@ -83,6 +94,10 @@ final class ChatView {
     private Label currentAssistant;
     private Node thinking;
     private int conversationId;
+    /** Where the conversation shown is saved. */
+    private Saved saved = new Saved();
+    /** Messages of {@link #history} already handed to the store. */
+    private int savedCount;
     private volatile boolean disposed;
     private volatile int refreshGeneration;
 
@@ -150,10 +165,14 @@ final class ChatView {
         bottom.setPadding(new Insets(4, 24, 22, 24));
         setBusy(false);
 
-        root.setTop(top);
-        root.setCenter(center);
-        root.setBottom(bottom);
+        chat.setTop(top);
+        chat.setCenter(center);
+        chat.setBottom(bottom);
+        conversations = new ConversationList(page, this::open, this::deleted);
+        root.setLeft(conversations.node());
+        root.setCenter(chat);
         updateEmptyState();
+        conversations.reload();
         languageSubscription = Texts.localeProperty().subscribe((before, now) -> {
             emptyState.getChildren().setAll(buildEmptyState());
             setBusy(currentRun != null);
@@ -168,6 +187,7 @@ final class ChatView {
     void dispose() {
         disposed = true;
         languageSubscription.unsubscribe();
+        conversations.dispose();
         if (currentRun != null) {
             currentRun.cancel();
             currentRun = null;
@@ -232,12 +252,157 @@ final class ChatView {
         }
         conversationId++;
         history.clear();
+        saved = new Saved();
+        savedCount = 0;
         toolCards.clear();
         column.getChildren().clear();
         currentAssistant = null;
         stopThinking();
         updateEmptyState();
+        conversations.setCurrent(null);
         input.requestFocus();
+    }
+
+    // ---- saved conversations ------------------------------------------------------------------
+
+    /**
+     * Where one conversation is saved. Its id is set by the first save, on the storage thread; saves
+     * run there one after another, so each sees the id the one before set.
+     */
+    private static final class Saved {
+        String id;
+        boolean failed;
+    }
+
+    /** Any thread: the store came or went. */
+    void storeChanged() {
+        Platform.runLater(() -> {
+            if (!disposed) {
+                conversations.reload();
+                save(); // what was said while there was no store
+            }
+        });
+    }
+
+    /** Saves the messages of the history not saved yet; without a store they wait for one. */
+    private void save() {
+        if (page.store() == null || savedCount >= history.size()) {
+            return;
+        }
+        List<ChatMessage> pending = List.copyOf(history.subList(savedCount, history.size()));
+        savedCount = history.size();
+        saveTo(saved, selectedModel(), titleOf(history), pending);
+    }
+
+    private void saveTo(Saved target, ModelRef model, String title, List<ChatMessage> messages) {
+        ConversationStore store = page.store();
+        if (store == null || messages.isEmpty()) {
+            return;
+        }
+        page.background(() -> {
+            if (target.failed) {
+                return; // don't save later messages without the earlier ones
+            }
+            try {
+                boolean created = target.id == null;
+                if (created) {
+                    target.id = store.create(title, model).id();
+                }
+                store.append(target.id, model, messages); // false: deleted meanwhile, nothing to keep
+                String id = target.id;
+                Platform.runLater(() -> {
+                    if (!disposed) {
+                        if (created && target == saved) {
+                            conversations.setCurrent(id);
+                        }
+                        conversations.reload();
+                    }
+                });
+            } catch (RuntimeException e) {
+                target.failed = true;
+                LOG.log(Level.WARNING, MSG.get("chat.store.failed", describe(e)), e);
+                Platform.runLater(() -> {
+                    if (!disposed && target == saved) {
+                        addNote(MSG.get("chat.store.failed", describe(e)), true);
+                    }
+                });
+            }
+        });
+    }
+
+    /** The first line of the first user message, shortened. Not translated: it is the user's text. */
+    private static String titleOf(List<ChatMessage> messages) {
+        for (ChatMessage m : messages) {
+            if (m.role() == Role.USER && !m.content().isBlank()) {
+                String line = m.content().strip().lines().findFirst().orElse("").strip();
+                return line.length() <= TITLE_LENGTH ? line : line.substring(0, TITLE_LENGTH).strip() + "…";
+            }
+        }
+        return MSG.get("chat.history.untitled");
+    }
+
+    private ModelRef selectedModel() {
+        ModelChoice model = modelBox.getValue();
+        return model == null ? null : new ModelRef(model.providerId(), model.modelId());
+    }
+
+    private void open(ConversationSummary summary) {
+        ConversationStore store = page.store();
+        if (store == null || summary.id().equals(saved.id)) {
+            return;
+        }
+        page.background(() -> { // after the saves queued before
+            try {
+                Optional<Conversation> conversation = store.load(summary.id());
+                Platform.runLater(() -> {
+                    if (!disposed) {
+                        conversation.ifPresentOrElse(this::show, conversations::reload);
+                    }
+                });
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, MSG.get("chat.open.failed", describe(e)), e);
+                Platform.runLater(() -> {
+                    if (!disposed) {
+                        addNote(MSG.get("chat.open.failed", describe(e)), true);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Shows a saved conversation; the next messages are added to it. */
+    private void show(Conversation conversation) {
+        newChat();
+        saved.id = conversation.id();
+        history.addAll(conversation.messages());
+        savedCount = history.size();
+        for (ChatMessage m : conversation.messages()) {
+            switch (m.role()) {
+                case USER -> addUserMessage(m.content());
+                case ASSISTANT -> {
+                    if (!m.content().isBlank()) {
+                        addAssistantMessage().setText(m.content());
+                    }
+                    m.toolCalls().forEach(this::addToolCall);
+                }
+                case TOOL -> setToolResult(m.toolCallId(), ToolResult.ok(m.content())); // errors were not kept
+                case SYSTEM -> { }
+            }
+        }
+        ModelRef model = conversation.summary().model();
+        if (model != null && currentRun == null) {
+            modelBox.getItems().stream()
+                    .filter(c -> c.providerId().equals(model.providerId()) && c.modelId().equals(model.modelId()))
+                    .findFirst().ifPresent(modelBox::setValue);
+        }
+        conversations.setCurrent(conversation.id());
+    }
+
+    /** A conversation was deleted from the list. */
+    private void deleted(String id) {
+        if (id.equals(saved.id)) {
+            newChat();
+        }
     }
 
     private void send() {
@@ -259,6 +424,7 @@ final class ChatView {
         input.clear();
         history.add(ChatMessage.user(text));
         addUserMessage(text);
+        save();
         currentAssistant = null;
         startThinking();
 
@@ -281,6 +447,10 @@ final class ChatView {
 
         /** A run still finishing after "New chat" must not write into the new conversation. */
         private final int conversation = conversationId;
+        /** …but what it said is still saved, to the conversation it belongs to. */
+        private final Saved target = saved;
+        private final ModelRef model = selectedModel();
+        private final String title = titleOf(history);
 
         @Override
         public void onStepStarted(int step) {
@@ -309,7 +479,7 @@ final class ChatView {
         @Override
         public void onToolResult(ToolCall call, ToolResult result) {
             fx(() -> {
-                setToolResult(call, result);
+                setToolResult(call.id(), result);
                 startThinking();
             });
         }
@@ -320,9 +490,14 @@ final class ChatView {
                 if (disposed) {
                     return;
                 }
+                List<ChatMessage> added = consistentPrefix(result.newMessages());
+                if (conversation != conversationId) {
+                    saveTo(target, model, title, added);
+                }
                 if (conversation == conversationId) {
                     stopThinking();
-                    history.addAll(consistentPrefix(result.newMessages()));
+                    history.addAll(added);
+                    save();
                     switch (result.outcome()) {
                         case FAILED -> addNote(MSG.get("chat.run.failed", describe(result.error())), true);
                         case CANCELLED -> addNote(MSG.get("chat.run.cancelled"), false);
@@ -456,8 +631,8 @@ final class ChatView {
         addRow(row);
     }
 
-    private void setToolResult(ToolCall call, ToolResult toolResult) {
-        VBox card = toolCards.remove(call.id());
+    private void setToolResult(String callId, ToolResult toolResult) {
+        VBox card = toolCards.remove(callId);
         if (card == null) {
             return;
         }
@@ -532,7 +707,7 @@ final class ChatView {
         return s.length() <= max ? s : s.substring(0, max) + "…";
     }
 
-    private static String describe(Throwable t) {
+    static String describe(Throwable t) {
         if (t == null) {
             return MSG.get("chat.error.unknown");
         }
