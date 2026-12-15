@@ -13,7 +13,7 @@
   <modules>
     <module>bscode-api</module>
     <module>bscode-i18n</module>
-    <module>bscode-i18n-i18n</module>
+    <module>bscode-i18n-l10n</module>
     <module>bscode-logging</module>
     <module>bscode-logging-i18n</module>
     <module>bscode-audit-api</module>
@@ -83,7 +83,7 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><version>${project.version}</version><type>test-jar</type><scope>test</scope></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n-l10n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-i18n</artifactId><version>${project.version}</version></dependency>

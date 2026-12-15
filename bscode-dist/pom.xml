@@ -51,7 +51,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-secret-keychain</artifactId></dependency>
     <!-- plugins/ -->
     <!-- Translations: each -i18n fragment goes where its host goes (core: bundles/, plugin: plugins/). -->
-    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n-l10n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-logging-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-i18n</artifactId></dependency>

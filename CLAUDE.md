@@ -46,7 +46,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   `private static final Messages MSG = Messages.of(X.class)` and `MSG.get("key", args)` (bscode-i18n).
   Metatype annotations use `localization = I18n.LOCALIZATION` and `"%key"`. Each such bundle has a
   `<bundle>-i18n` **fragment** (`Fragment-Host`) holding only `bundle_{tr,de,fr,es}.properties`; it is
-  deployed next to its host (`bundles/` or `plugins/`). Not translated: text sent to the model (tool
+  deployed next to its host (`bundles/` or `plugins/`). The one exception to the name: bscode-i18n's own
+  fragment is `bscode-i18n-l10n`. Not translated: text sent to the model (tool
   descriptions and results, system prompt), DEBUG logs, programmer errors, audit details. Patterns are
   `MessageFormat`: write an apostrophe as `''` or `\u2019`; files are ASCII, other characters as `\uXXXX`
   escapes (Felix Metatype reads them as ISO-8859-1); use `{0,choice,…}` for plurals. Tests: each bundle
