@@ -17,6 +17,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   user's approval. Runs can be cancelled, and survive plugins being removed mid-run.
 - OpenAI-compatible model provider with streaming. Works with Ollama, LM Studio, vLLM, OpenAI and
   servers on the local network; one instance per configuration file.
+- Model providers for Claude (Anthropic, on the official Java SDK), Gemini (Google), Grok (xAI),
+  DeepSeek and Qwen (Alibaba Cloud, with a region setting), each a plugin with its own settings page and
+  Connections card. Thinking that a model must see again (Claude's thinking blocks, Gemini's thought
+  signatures, DeepSeek's reasoning) is kept with the answer, saved with the conversation and sent back
+  in the tool loop. A missing or wrong key shows as "sign-in failed" without anything being sent.
+- Provider kit (`bscode-provider-kit`): the shared base for model providers (model list, connection
+  status, API key, proxy, retries, streaming, cancel, an OpenAI chat-completions client).
 - Example tool `get_current_time`.
 - Settings page, built from each plugin's own settings description. Settings are saved as `.cfg` files
   in `conf/`; files edited by hand work too.
@@ -68,7 +75,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   (Settings → Language, or the system language; changes apply immediately, an open chat is kept). Each bundle's
   translations are in its own `<bundle>-i18n` fragment, which can be added, updated or removed while
   the app runs. Text sent to the model stays in English.
-- Unit tests (JUnit 6) for the API, the agent loop, the OpenAI-compatible provider, settings files,
+- Unit tests (JUnit 6) for the API, the agent loop, every model provider (against local fake servers), settings files,
   themes, the MCP host, logging, the audit log and the keychain service.
 - API baselining in the build: once a release exists, changing an API without the matching version
   bump fails the build.

@@ -39,7 +39,7 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   mechanism over bypassing it (the MCP SDK's `McpJsonMapperSupplier` / `JsonSchemaValidatorSupplier`
   come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
   `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`, `bscode-net-api`,
-  `bscode-net`, `bscode-connection-api`.
+  `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`.
 - **Going online.** Build HTTP clients from the `NetworkService` (`bscode-net-api`), never
   `HttpClient.newBuilder()` alone: `newHttpClient()`, or `configure(builder)` for a builder an SDK made;
   other client libraries (OkHttp…) take `proxySelector()`, `sslContext()`/`trustManager()`,
@@ -55,6 +55,21 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   current from real calls), `check()` tests now (blocks), `resourcesTitle()` + `status().resources()`
   list what it offers, `settings()` = `SettingsRef.ofFactoryInstance(PID, componentProperties)`.
   `ConnectionStatus.failed(e, latency)` classifies errors. The Connections page lists them all.
+- **Model providers** build on `bscode-provider-kit` (a library bundle in `bundles/`; plugins import it,
+  never each other). Extend `HttpModelProvider`: DS annotations stay on the concrete component, which calls
+  `open(endpoint, network, secretStore, settings)` in `@Activate` and `close()` in `@Deactivate`, and
+  implements `fetchModels()` and `newCall(...)` (a `StreamingCall`). The kit does the rest: `Connection`,
+  API key (`MissingApiKeyException` = sign-in failed, nothing sent), `request(...)` with proxy headers and
+  `authorize(...)`, retries, status errors, the stream thread, cancel. OpenAI-compatible services extend
+  `kit.openai.ChatCompletionsProvider` (hooks: `isChatModel`, `knownModels`, `customize`,
+  `reasoningKey`); singleton PID `dev.bscode.provider.<name>`. An SDK that makes its own HTTP calls gets
+  an adapter over `provider.request(uri)` (see `JdkHttpClient` in the Anthropic provider) and stops its
+  stream in `StreamingCall.onCancel()`.
+  **`providerData`** (`ChatMessage`/`ChatResult`, saved by the conversation store) carries what the model
+  must get back unchanged in the next request: Claude's thinking blocks (signatures), Gemini's
+  `thoughtSignature`s, DeepSeek's `reasoning_content` (a 400 without it once tools are used). Key it by
+  provider (`anthropic`, `gemini`, `deepseek`); a provider ignores other providers' keys and must accept
+  assistant messages that have none (the user switched models mid-conversation).
 - **Opening another page.** The shell registers `Navigator` (`dev.bscode.api.ui`) by hand (a DS service
   would form a cycle with the pages it consumes); take it OPTIONAL DYNAMIC and call
   `open(pageId, args)`. A page reads its arguments in `UiContribution.open(Map)`; Settings takes
@@ -200,6 +215,21 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   starts the process inside `initialize()` and never reports its exit (it waits out the whole
   initialization timeout), so `McpServerConnection` finds the process as soon as it exists and closes
   the client when it exits, which makes `initialize()` fail at once.
+- `Messages` tests run on a flat class path where every jar has an `OSGI-INF/l10n/bundle.properties`:
+  `Messages.of` finds its own first, and when a key is missing searches all of them (the kit's texts
+  in a provider's tests). In OSGi each bundle sees only its own (plus fragments); nothing changes there.
+- Neither Kotlin nor the Anthropic Java SDK is an OSGi bundle: `bscode-kotlin` and `bscode-anthropic-sdk`
+  unpack the jars and re-export them with bnd (`-noimport:=true`; the SDK's optional extras are
+  `resolution:=optional`). jackson-module-kotlin, jackson-datatype-jdk8/jsr310 and the OpenTelemetry API
+  are bundles and go to `bundles/` as they are; the Kotlin jars that jackson-module-kotlin pulls in are
+  excluded. Bump `kotlin.version`/`anthropic.version` together with what the SDK's POM asks for. The
+  first build after a version change needs Maven online.
+- Gemini answers a wrong API key with **400** `API_KEY_INVALID`, not 401; `GeminiProvider` maps it to
+  401 so it shows as "sign-in failed". The key goes in the `x-goog-api-key` header, never the URL (logs).
+  Assistant turns from another provider have no thought signature: the first function call of such a
+  turn gets the placeholder `skip_thought_signature_validator` (unverified against the real API).
+- A JDK `HttpClient` drops a `Proxy-Authorization` header on a direct connection: a test that checks
+  proxy headers must route through a proxy (the fake server can play it for plain HTTP).
 - SQLite has one writer: two transactions that both read, then write, fail with `SQLITE_BUSY`
   immediately (the busy timeout doesn't help a lock upgrade). `bscode-data-jdbc` therefore lets one
   write transaction per database run at a time (`Pool.writeLock`); reads run alongside (WAL).
@@ -213,6 +243,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   - `bscode-provider-openai`: the provider against a JDK `HttpServer` playing an OpenAI server (SSE
     parsing, request JSON, API key header, errors, cancel, retries, connection status). The Metatype config
     is a `Proxy` that falls back to the declared defaults; `DirectNetwork` stands in for the network.
+  - `bscode-provider-kit`: the OpenAI chat-completions client and tool-call assembly; its test-jar
+    (`dev.bscode.provider.kit.testing`: `FakeServer`, `DirectNetwork`, `Configs`, `Answer`) is what every
+    provider's tests use. `bscode-provider-anthropic`, `-gemini`, `-xai`, `-deepseek`, `-qwen`: each
+    against a `FakeServer` playing that API (streams, tool loop with `providerData` coming back, model
+    lists, wrong/missing key, proxy sign-in, cancel of a hanging stream).
   - `bscode-net-api`: SSE parsing, retries against a JDK `HttpServer` (busy, failing, refused, cancelled,
     `retry-after`). `bscode-net`: proxy rules, a manual proxy (a JDK `HttpServer` as the proxy), a
     `keytool`-made self-signed certificate on an `HttpsServer` (refused, then trusted from a file),
@@ -271,9 +306,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    with open, rename, delete). Not kept yet: whether a tool result was an error, notes ("Stopped.").
    Next: search (SQLite full-text search), export.
 4b. ~~Network + Connections~~ (done 2026-12-15: `bscode-net` proxy/certificates/timeouts, retries and SSE
-   helpers, proxy sign-in (Basic), Connections page; proxies with NTLM/Kerberos not supported). Next, in order: more model providers
-   (Anthropic via the official SDK, Gemini; Grok, DeepSeek, Qwen are OpenAI-compatible), then Atlassian
-   tools, GitLab, GitHub. Each registers a `Connection`.
+   helpers, proxy sign-in (Basic), Connections page; proxies with NTLM/Kerberos not supported).
+4c. ~~Model providers~~ (done 2026-12-15: provider kit; Claude via the official Java SDK, Gemini hand-written
+   REST, Grok, DeepSeek, Qwen on the kit's OpenAI client). Tested against fakes only, never the real APIs.
+   Not yet: images/attachments, token usage, prompt caching, Gemini/Claude server tools. Next, in order:
+   Atlassian tools, GitLab, GitHub. Each registers a `Connection`.
 5. Markdown and code blocks rendered as JavaFX nodes; selectable message text.
 6. Plugin manager page + remote repository with signed bundles.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).

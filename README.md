@@ -30,7 +30,11 @@ bscode/
 
 ### Adding a model server
 
-Open **Settings → OpenAI-compatible model provider → Add…**, or copy a file in `conf/` to
+Cloud models have their own entries in Settings: **Claude (Anthropic)**, **Gemini (Google)**,
+**Grok (xAI)**, **DeepSeek** and **Qwen (Alibaba Cloud)**. Paste an API key and save; the models
+appear in the chat's model list.
+
+For anything else, open **Settings → OpenAI-compatible model provider → Add…**, or copy a file in `conf/` to
 `dev.bscode.provider.openai-<name>.cfg`. Any server that speaks the OpenAI chat completions API works:
 OpenAI, Ollama, LM Studio, vLLM, llama.cpp server, or a gateway on your network.
 
@@ -66,7 +70,12 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-ui-settings` | core bundle | Settings page: forms generated from each bundle's Metatype; writes `conf/*.cfg` |
 | `bscode-ui-connections` | core bundle | Connections page: every model server and MCP server with its status, Test, models or tools, and its settings |
 | `bscode-secret-keychain` | core bundle | `SecretStore` backed by the OS keychain (registered only if one exists) |
+| `bscode-provider-kit` | library bundle | What model providers build on: `HttpModelProvider` (models, connection status, API key, proxy headers), `StreamingCall`, and an OpenAI chat-completions client (`kit.openai`) |
+| `bscode-kotlin`, `bscode-anthropic-sdk` | library bundles | The Kotlin runtime and the Anthropic Java SDK, repackaged as bundles (neither is one) |
 | `bscode-provider-openai` | plugin | `ModelProvider` for OpenAI-compatible servers (one per factory config) |
+| `bscode-provider-anthropic` | plugin | Claude, on the official Anthropic Java SDK; thinking kept across tool calls |
+| `bscode-provider-gemini` | plugin | Gemini over its own REST API (hand-written); thought signatures kept across tool calls |
+| `bscode-provider-xai`, `-deepseek`, `-qwen` | plugins | Grok, DeepSeek and Qwen, on the kit's OpenAI client (Qwen: region setting) |
 | `bscode-tools-basic` | plugin | `ToolProvider` with `get_current_time` |
 | `bscode-launcher` | plain jar | Starts Felix, exports JavaFX packages, installs `bundles/` |
 | `bscode-dist` | assembly | Builds the runnable folder above |
