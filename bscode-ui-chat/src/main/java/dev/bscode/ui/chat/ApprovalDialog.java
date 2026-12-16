@@ -63,6 +63,7 @@ public class ApprovalDialog implements ApprovalHandler {
     private static String riskLabel(RiskLevel risk) {
         return switch (risk) {
             case READ_ONLY -> MSG.get("risk.read.only");
+            case EDIT -> MSG.get("risk.edit");
             case WRITE -> MSG.get("risk.write");
             case DANGEROUS -> MSG.get("risk.dangerous");
         };
