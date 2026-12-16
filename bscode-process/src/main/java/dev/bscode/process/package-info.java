@@ -4,7 +4,7 @@
  * started (launchers such as npx, uvx or docker run the real program as a child).
  */
 @Export
-@Version("1.1.0")
+@Version("1.2.0")
 package dev.bscode.process;
 
 import org.osgi.annotation.bundle.Export;
