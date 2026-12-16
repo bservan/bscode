@@ -27,6 +27,8 @@
     <module>bscode-conversation-store</module>
     <module>bscode-ui-kit</module>
     <module>bscode-ui-kit-i18n</module>
+    <module>bscode-ui-markdown</module>
+    <module>bscode-ui-markdown-i18n</module>
     <module>bscode-core-agent</module>
     <module>bscode-core-agent-i18n</module>
     <module>bscode-kotlin</module>
@@ -81,6 +83,7 @@
     <opentelemetry.version>1.62.0</opentelemetry.version>
     <!-- Since Jackson 2.20 the annotations have no patch version. -->
     <jackson.annotations.version>2.23</jackson.annotations.version>
+    <commonmark.version>0.33.0</commonmark.version>
     <jna.version>5.19.1</jna.version>
 
     <mcp.version>2.2.1</mcp.version>
@@ -103,6 +106,13 @@
       <!-- Our own bundles -->
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.commonmark</groupId><artifactId>commonmark</artifactId><version>${commonmark.version}</version></dependency>
+      <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-tables</artifactId><version>${commonmark.version}</version></dependency>
+      <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-strikethrough</artifactId><version>${commonmark.version}</version></dependency>
+      <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-task-list-items</artifactId><version>${commonmark.version}</version></dependency>
+      <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-autolink</artifactId><version>${commonmark.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-kotlin</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-anthropic-sdk</artifactId><version>${project.version}</version></dependency>
