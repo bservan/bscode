@@ -134,6 +134,12 @@ public class ConnectionsPage implements UiContribution {
      * connection that throws (a plugin bug) is reported as failed.
      */
     void check(Connection connection, Consumer<ConnectionStatus> done) {
+        run(connection, connection::check, done);
+    }
+
+    /** Runs one of the connection's actions (or its check) in the background, like {@link #check}. */
+    void run(Connection connection, java.util.concurrent.Callable<ConnectionStatus> work,
+            Consumer<ConnectionStatus> done) {
         ExecutorService e = checks;
         if (e == null) {
             return;
@@ -142,8 +148,8 @@ public class ConnectionsPage implements UiContribution {
             e.execute(() -> {
                 ConnectionStatus status;
                 try {
-                    status = connection.check();
-                } catch (RuntimeException | LinkageError ex) {
+                    status = work.call();
+                } catch (Exception | LinkageError ex) {
                     LOG.log(Level.WARNING, MSG.get("connections.check.crashed", safeName(connection)), ex);
                     status = ConnectionStatus.failed(ex, null);
                 }

@@ -3,7 +3,7 @@
  * a GitLab instance…) registers a {@link dev.bscode.connection.Connection} service for it, and the
  * Connections page lists, checks and links them to their settings.
  */
-@Version("1.0.0")
+@Version("1.1.0")
 @Export
 package dev.bscode.connection;
 
