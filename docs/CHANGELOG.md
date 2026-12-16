@@ -22,6 +22,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   Connections card. Thinking that a model must see again (Claude's thinking blocks, Gemini's thought
   signatures, DeepSeek's reasoning) is kept with the answer, saved with the conversation and sent back
   in the tool loop. A missing or wrong key shows as "sign-in failed" without anything being sent.
+- Answers are shown as formatted Markdown instead of raw text: headings, bold, italic, strikethrough,
+  inline code, lists (nested, numbered, task lists), quotes, tables, rules, links and code blocks with
+  a copy button. Long answers stay smooth while they stream in. Text in messages can be selected with
+  the mouse (double click: a word, triple click: a paragraph) and copied with Ctrl+C or the context
+  menu (selection, all text, or the original Markdown). Links open in the browser (web and mail links
+  only); pictures are shown as links and never downloaded (`bscode-ui-markdown`).
 - Provider kit (`bscode-provider-kit`): the shared base for model providers (model list, connection
   status, API key, proxy, retries, streaming, cancel, an OpenAI chat-completions client).
 - Example tool `get_current_time`.

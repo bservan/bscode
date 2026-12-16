@@ -58,7 +58,7 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-data-sqlite` | library bundle | The SQLite driver as a `DataSourceFactory`: one file per database in `<data>/db/` |
 | `bscode-conversation-api` | library bundle | `ConversationStore` service and the records it exchanges |
 | `bscode-conversation-store` | core bundle | Keeps conversations in the `conversations` database |
-| `bscode-process` | library bundle | Command-line splitting, stopping a whole process tree, watching what a process starts (`ProcessWatch`) |
+| `bscode-process` | library bundle | Command-line splitting, stopping a whole process tree, watching what a process starts (`ProcessWatch`), opening web links in the browser (`Browser`) |
 | `bscode-net-api` | library bundle | `NetworkService` (proxy, trusted certificates, connect timeout) and HTTP helpers: retries, server-sent events, status errors |
 | `bscode-net` | library bundle | The `NetworkService` and Settings → Network: system/none/manual proxy, the OS's certificates and extra files |
 | `bscode-connection-api` | library bundle | `Connection`: a configured endpoint's status, test and resources (models, tools), and a link to its settings |
@@ -66,7 +66,8 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-mcp-host` | plugin | Connects to MCP servers (local programs over stdio, remote servers over HTTP) and offers their tools to the agent |
 | `bscode-core-agent` | core bundle | `AgentService`: the model → tools → model loop, approvals, cancellation |
 | `bscode-ui-shell` | core bundle | Main window; shows every `UiContribution` service in the navigation |
-| `bscode-ui-chat` | core bundle | Chat page with the saved conversations, and the tool-approval dialog |
+| `bscode-ui-markdown` | library bundle | `MarkdownView`: Markdown as JavaFX nodes (headings, lists, code blocks with copy, tables, task lists, links), streaming, selectable text. On commonmark-java, deployed as its own bundles |
+| `bscode-ui-chat` | core bundle | Chat page with the saved conversations, answers shown as Markdown, and the tool-approval dialog |
 | `bscode-ui-settings` | core bundle | Settings page: forms generated from each bundle's Metatype; writes `conf/*.cfg` |
 | `bscode-ui-connections` | core bundle | Connections page: every model server and MCP server with its status, Test, models or tools, and its settings |
 | `bscode-secret-keychain` | core bundle | `SecretStore` backed by the OS keychain (registered only if one exists) |

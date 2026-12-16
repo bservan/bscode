@@ -39,7 +39,7 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   mechanism over bypassing it (the MCP SDK's `McpJsonMapperSupplier` / `JsonSchemaValidatorSupplier`
   come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
   `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`, `bscode-net-api`,
-  `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`.
+  `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`, `bscode-ui-markdown`.
 - **Going online.** Build HTTP clients from the `NetworkService` (`bscode-net-api`), never
   `HttpClient.newBuilder()` alone: `newHttpClient()`, or `configure(builder)` for a builder an SDK made;
   other client libraries (OkHttp…) take `proxySelector()`, `sslContext()`/`trustManager()`,
@@ -128,9 +128,25 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   Themes: built-ins in `BuiltInThemes`; a plugin can add one by registering a `Theme` service.
   The selection lives in `conf/dev.bscode.ui.appearance.cfg` (Settings → Appearance, or the sidebar
   light/dark toggle; FileInstall writes changes back to the file).
+- **Showing model text.** Text a model wrote (answers, later tool output) is Markdown: show it with
+  `MarkdownView` (`bscode-ui-markdown`), never a `Label`. `setMarkdown` for stored text, `append(delta)`
+  while it streams (renders once per frame, only the blocks that changed), `setPlainText` for what the
+  user typed. Text in it can be selected and copied. Links go to `setOnLink`; open them only through
+  `dev.bscode.process.Browser` (http, https and mailto; never files or programs), off the FX thread.
+  Pictures are shown as links and never fetched. Its styles (`bs-md-*`) are in the kit's `base.css`.
 - Java packages: `dev.bscode.<area>`; Maven groupId `dev.bscode`; module and bundle symbolic name = artifactId.
 
 ## Gotchas already solved (don't rediscover)
+
+- `MarkdownView` selection: each selectable piece is a `TextFlow` holding **only** `Text` nodes (its
+  `hitTest`/`rangeShape` indexes count characters; any other child shifts them), marked with a
+  `Renderer.FlowInfo`, and without padding (`rangeShape` ignores insets: pad a wrapper instead).
+  Highlights and inline-code backgrounds are `Path`s in an unmanaged layer behind the text, redrawn
+  after the layout pulse (`Scene.addPostLayoutPulseListener`): positions are final only then. The view
+  never calls `requestFocus()`: focusing a message taller than the chat makes the `ScrollPane` jump
+  (the drag then selected the wrong lines). Ctrl+C and "click elsewhere clears" are scene event
+  filters, active for the view that owns the selection.
+- Emoji in answers show as boxes or outlines: JavaFX 21 has no color-emoji fonts. Not solved yet.
 
 - JavaFX is on the **module path**, not a bundle. The launcher exports every unqualified `javafx.*`
   package from the boot layer via `org.osgi.framework.system.packages.extra`.
@@ -271,6 +287,10 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     and release, all against real SQLite files. `bscode-data-sqlite`: file location, pragmas, names.
     `bscode-conversation-store`: on the real stack (data-jdbc over data-sqlite): messages with tool
     calls round-trip, paging, rename, delete, restart.
+  - `bscode-ui-markdown`: inline styles, links and pictures, block structure (the screenshot's answer,
+    code, tables, task lists), block keys while text streams in, copied text (list markers, table
+    tabs), word boundaries. The JavaFX rendering itself is checked by hand.
+    `bscode-process`: `Browser` refuses everything but http/https/mailto and builds each OS's command.
   - Not unit-tested: JavaFX views, keychain backends, the launcher; test those by hand as below.
 - A test that passed on its first run proves little: break the code on purpose once and see it fail.
 - For manual end-to-end tests, run `python3 dev/fake-openai-server.py 18080 /tmp/requests.log`
@@ -311,6 +331,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    REST, Grok, DeepSeek, Qwen on the kit's OpenAI client). Tested against fakes only, never the real APIs.
    Not yet: images/attachments, token usage, prompt caching, Gemini/Claude server tools. Next, in order:
    Atlassian tools, GitLab, GitHub. Each registers a `Connection`.
-5. Markdown and code blocks rendered as JavaFX nodes; selectable message text.
+5. ~~Markdown and code blocks rendered as JavaFX nodes; selectable message text~~ (done 2026-12-16:
+   `bscode-ui-markdown` on commonmark-java with GitHub tables, task lists, strikethrough, autolinks).
+   Not yet: syntax highlighting in code blocks, color emoji, auto-scroll while dragging a selection,
+   selection across two messages, Markdown in tool results.
 6. Plugin manager page + remote repository with signed bundles.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).
