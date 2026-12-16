@@ -70,7 +70,11 @@ class SqlConversationStoreTest {
     }
 
     private SqlConversationStore open() {
-        databases = new JdbcDatabases(new SqliteDataSourceFactory(dir), 4, Duration.ofSeconds(10), Clock.systemUTC());
+        return open(dir);
+    }
+
+    private SqlConversationStore open(Path where) {
+        databases = new JdbcDatabases(new SqliteDataSourceFactory(where), 4, Duration.ofSeconds(10), Clock.systemUTC());
         return new SqlConversationStore(databases, new TickingClock());
     }
 
@@ -180,5 +184,46 @@ class SqlConversationStoreTest {
         Conversation loaded = store.load(a.id()).orElseThrow();
         assertEquals("kept", loaded.summary().title());
         assertEquals(List.of(ChatMessage.user("hello")), loaded.messages());
+    }
+
+    @Test
+    void projectConversationsAreListedByFolder() {
+        Path app = dir.resolve("app").toAbsolutePath();
+        Path lib = dir.resolve("lib").toAbsolutePath();
+        ConversationSummary plain = store.create("plain", null);
+        ConversationSummary inApp = store.create("in app", GEMMA, app);
+        ConversationSummary inLib = store.create("in lib", null, lib);
+        assertEquals(app, inApp.workspace());
+        assertEquals(List.of(plain.id()), ids(store.list(new PageRequest(0, 10), null)));
+        assertEquals(List.of(inApp.id()), ids(store.list(new PageRequest(0, 10), app)));
+        assertEquals(List.of(inLib.id()), ids(store.list(new PageRequest(0, 10), lib)));
+        assertEquals(3, store.list(new PageRequest(0, 10)).items().size(), "all of them");
+        assertEquals(app, store.load(inApp.id()).orElseThrow().summary().workspace());
+        assertEquals(null, store.load(plain.id()).orElseThrow().summary().workspace());
+        assertThrows(IllegalArgumentException.class, () -> store.create("x", null, Path.of("relative")));
+    }
+
+    private static List<String> ids(dev.bscode.data.Page<ConversationSummary> page) {
+        return page.items().stream().map(ConversationSummary::id).toList();
+    }
+
+    @Test
+    void conversationsSavedBeforeProjectsExistedStillLoad() {
+        store.deactivate();
+        databases.deactivate();
+        Path older = dir.resolve("older"); // a database made by the version before projects
+        databases = new JdbcDatabases(new SqliteDataSourceFactory(older), 4, Duration.ofSeconds(10), Clock.systemUTC());
+        var old = new dev.bscode.data.Schema(ConversationSchema.SCHEMA.migrations().subList(0, 2));
+        var db = databases.open(ConversationSchema.DATABASE, old);
+        db.execute(s -> s.update("INSERT INTO conversation (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                "old-1", "from before", java.time.Instant.EPOCH, java.time.Instant.EPOCH));
+        db.close();
+        databases.deactivate();
+
+        store = open(older);
+        ConversationSummary old1 = store.load("old-1").orElseThrow().summary();
+        assertEquals("from before", old1.title());
+        assertEquals(null, old1.workspace());
+        assertEquals(List.of("old-1"), ids(store.list(new PageRequest(0, 10), null)));
     }
 }

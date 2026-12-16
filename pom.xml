@@ -25,6 +25,8 @@
     <module>bscode-data-sqlite</module>
     <module>bscode-conversation-api</module>
     <module>bscode-conversation-store</module>
+    <module>bscode-project-api</module>
+    <module>bscode-project-store</module>
     <module>bscode-ui-kit</module>
     <module>bscode-ui-kit-i18n</module>
     <module>bscode-ui-markdown</module>
@@ -197,6 +199,8 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-sqlite</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-store</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-store</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-launcher</artifactId><version>${project.version}</version></dependency>

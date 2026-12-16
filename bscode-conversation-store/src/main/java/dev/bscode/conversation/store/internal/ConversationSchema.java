@@ -47,6 +47,10 @@ final class ConversationSchema {
                         + "data_value TEXT NOT NULL, "
                         + "PRIMARY KEY (conversation_id, seq, name), "
                         + "FOREIGN KEY (conversation_id, seq) REFERENCES message (conversation_id, seq) ON DELETE CASCADE)");
+            }),
+            Migration.of(3, "the project folder a conversation works in", s -> {
+                // No index: a long VARCHAR can't be indexed everywhere (MySQL), and the table is small.
+                s.execute("ALTER TABLE conversation ADD COLUMN workspace VARCHAR(4000)");
             }));
 
     private ConversationSchema() {
