@@ -83,6 +83,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the app runs. Text sent to the model stays in English.
 - Unit tests (JUnit 6) for the API, the agent loop, every model provider (against local fake servers), settings files,
   themes, the MCP host, logging, the audit log and the keychain service.
+- Projects: choose a folder in the chat's project menu and the agent works in it, like a coding
+  agent. It can read, list (following `.gitignore`), search, edit and write the files there (never
+  outside the folder, nor in `.git`) and run commands with a time limit. Every chat chooses how freely
+  it acts: Ask before changes (the default; each edit shows its diff, each command its command line),
+  Accept edits (file changes run without asking, commands still ask) or Plan (read only). Tool cards
+  show the diff of each change, and a summary lists the files a run changed. The project's `AGENTS.md`
+  or `CLAUDE.md` is passed to the model. Recent projects are remembered, and each project has its own
+  list of chats (`bscode-project-api`, `bscode-project-store`, `bscode-tools-workspace`).
+- Diff view (`bscode-ui-diff`, on the `bscode-diff` library): line numbers, added and removed lines,
+  hunks, several files, in the theme's colors; the context menu copies the diff.
+- Integrations with GitHub, GitLab and Atlassian Cloud (Jira, Confluence) through their MCP servers,
+  with tokens or OAuth sign-in (discovery, client registration, PKCE, refresh), each a plugin with its
+  own Connections card and Sign in / Sign out (`bscode-integration-*`, `bscode-oauth`).
 - API baselining in the build: once a release exists, changing an API without the matching version
   bump fails the build.
 

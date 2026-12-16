@@ -3,8 +3,12 @@ package dev.bscode.ui.chat;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +17,7 @@ import java.lang.System.Logger.Level;
 
 import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.AgentListener;
+import dev.bscode.api.agent.AgentMode;
 import dev.bscode.api.agent.AgentRequest;
 import dev.bscode.api.agent.AgentResult;
 import dev.bscode.api.agent.AgentRun;
@@ -27,11 +32,13 @@ import dev.bscode.api.tool.ToolResult;
 import dev.bscode.conversation.Conversation;
 import dev.bscode.conversation.ConversationStore;
 import dev.bscode.conversation.ConversationSummary;
+import dev.bscode.diff.FileDiff;
 import dev.bscode.process.Browser;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
 import dev.bscode.ui.kit.Texts;
 import dev.bscode.ui.kit.Ui;
+import dev.bscode.ui.diff.DiffView;
 import dev.bscode.ui.markdown.MarkdownView;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -50,8 +57,10 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
 import javafx.util.Subscription;
 import javafx.util.Duration;
 
@@ -61,6 +70,11 @@ final class ChatView {
     private static final Messages MSG = Messages.of(ChatView.class);
 
     private static final int MAX_STEPS = 10;
+    /** Work in a project takes many steps (read, search, edit, test). */
+    private static final int MAX_PROJECT_STEPS = 60;
+    /** Instruction files read from the project folder, in order. */
+    private static final List<String> INSTRUCTION_FILES = List.of("AGENTS.md", "CLAUDE.md");
+    private static final long MAX_INSTRUCTIONS_BYTES = 64 * 1024;
     private static final int TITLE_LENGTH = 60;
     private static final Logger LOG = System.getLogger(ChatView.class.getName());
     private static final double COLUMN_WIDTH = 860;
@@ -89,6 +103,13 @@ final class ChatView {
     private final Subscription languageSubscription;
     private final TextArea input = new TextArea();
     private final Button sendButton = new Button();
+    private final ProjectPicker projectPicker;
+    private final ComboBox<AgentMode> modeBox = new ComboBox<>();
+    /** The project folder the chat works in; null for a plain chat. */
+    private Path workspace;
+    private String projectName;
+    /** The project's own instructions (AGENTS.md…), read off the FX thread; null when there are none. */
+    private volatile String instructions;
 
     private final List<ChatMessage> history = new ArrayList<>();
     private final Map<String, VBox> toolCards = new HashMap<>();
@@ -97,7 +118,7 @@ final class ChatView {
     private Node thinking;
     private int conversationId;
     /** Where the conversation shown is saved. */
-    private Saved saved = new Saved();
+    private Saved saved = new Saved(null);
     /** Messages of {@link #history} already handed to the store. */
     private int savedCount;
     private volatile boolean disposed;
@@ -108,15 +129,21 @@ final class ChatView {
 
         // ---- top bar: model picker
         modelBox.promptTextProperty().bind(Texts.text(MSG, "chat.model.prompt"));
-        modelBox.setPrefWidth(340);
+        modelBox.setPrefWidth(320);
+        modelBox.setMinWidth(140); // the model box gives way first when the window is narrow
         Button refresh = Ui.iconButton(Icons.REFRESH, "");
         refresh.setTooltip(Texts.tooltip(MSG, "chat.models.reload"));
         refresh.accessibleTextProperty().bind(Texts.text(MSG, "chat.models.reload"));
         refresh.setOnAction(e -> refreshModels());
         Button newChat = Ui.withIcon(Texts.bind(Ui.secondary(""), MSG, "chat.new"), Icons.ADD);
         newChat.setOnAction(e -> newChat());
-        HBox top = new HBox(8, Icons.icon(Icons.SPARKLE, 18), modelBox, refresh, status, Ui.hspacer(), newChat);
-        top.getChildren().get(0).getStyleClass().add(Styles.ICON_ACCENT);
+        projectPicker = new ProjectPicker(page, this::setProject);
+        Node sparkle = Icons.icon(Icons.SPARKLE, 18);
+        sparkle.getStyleClass().add(Styles.ICON_ACCENT);
+        HBox top = new HBox(8, projectPicker.node(), sparkle, modelBox, refresh, status, Ui.hspacer(), newChat);
+        HBox.setMargin(sparkle, new Insets(0, 0, 0, 8));
+        newChat.setMinWidth(Region.USE_PREF_SIZE);
+        status.setMinWidth(Region.USE_PREF_SIZE);
         top.setAlignment(Pos.CENTER_LEFT);
         top.getStyleClass().add(Styles.TOPBAR);
 
@@ -156,8 +183,13 @@ final class ChatView {
                 send();
             }
         });
+        modeBox.getItems().setAll(AgentMode.values());
+        modeBox.setValue(AgentMode.ASK);
+        modeBox.setConverter(modeNames());
+        modeBox.setTooltip(Texts.tooltip(MSG, "chat.mode.tooltip"));
+        setShown(modeBox, false);
         HBox composerBar = new HBox(8, Texts.bind(Ui.caption(""), MSG, "chat.input.hint"), Ui.hspacer(),
-                sendButton);
+                modeBox, sendButton);
         composerBar.setAlignment(Pos.CENTER_LEFT);
         composerBar.setPadding(new Insets(0, 0, 0, 8));
         VBox composer = new VBox(4, input, composerBar);
@@ -175,7 +207,9 @@ final class ChatView {
         root.setCenter(chat);
         updateEmptyState();
         conversations.reload();
+        projectPicker.reload();
         languageSubscription = Texts.localeProperty().subscribe((before, now) -> {
+            modeBox.setConverter(modeNames());
             emptyState.getChildren().setAll(buildEmptyState());
             setBusy(currentRun != null);
             refreshModels(); // the status badge is built from counts
@@ -190,6 +224,7 @@ final class ChatView {
         disposed = true;
         languageSubscription.unsubscribe();
         conversations.dispose();
+        projectPicker.dispose();
         if (currentRun != null) {
             currentRun.cancel();
             currentRun = null;
@@ -254,7 +289,8 @@ final class ChatView {
         }
         conversationId++;
         history.clear();
-        saved = new Saved();
+        saved = new Saved(workspace);
+        modeBox.setValue(AgentMode.ASK); // each chat starts asking
         savedCount = 0;
         toolCards.clear();
         column.getChildren().clear();
@@ -272,8 +308,14 @@ final class ChatView {
      * run there one after another, so each sees the id the one before set.
      */
     private static final class Saved {
+        /** The project folder it belongs to, fixed when the chat starts. */
+        final Path workspace;
         String id;
         boolean failed;
+
+        Saved(Path workspace) {
+            this.workspace = workspace;
+        }
     }
 
     /** Any thread: the store came or went. */
@@ -308,7 +350,7 @@ final class ChatView {
             try {
                 boolean created = target.id == null;
                 if (created) {
-                    target.id = store.create(title, model).id();
+                    target.id = store.create(title, model, target.workspace).id();
                 }
                 store.append(target.id, model, messages); // false: deleted meanwhile, nothing to keep
                 String id = target.id;
@@ -434,14 +476,18 @@ final class ChatView {
         conversation.add(ChatMessage.system(SYSTEM_PROMPT));
         conversation.addAll(history);
         setBusy(true);
+        int steps = workspace == null ? MAX_STEPS : MAX_PROJECT_STEPS;
+        AgentMode runMode = workspace == null ? AgentMode.ASK : modeBox.getValue();
         currentRun = agent.start(new AgentRequest(new ModelRef(model.providerId(), model.modelId()), conversation,
-                MAX_STEPS), new Listener());
+                steps, workspace, runMode, workspace == null ? null : instructions), new Listener(steps));
     }
 
     private void setBusy(boolean busy) {
         sendButton.setGraphic(Icons.icon(busy ? Icons.STOP : Icons.SEND, 16));
         sendButton.setTooltip(new Tooltip(busy ? MSG.get("chat.stop") : MSG.get("chat.send")));
         modelBox.setDisable(busy);
+        modeBox.setDisable(busy);
+        projectPicker.setDisable(busy);
     }
 
     /** Called on the agent's thread; every UI change is posted, in order, to the FX thread. */
@@ -453,6 +499,13 @@ final class ChatView {
         private final Saved target = saved;
         private final ModelRef model = selectedModel();
         private final String title = titleOf(history);
+        private final int steps;
+        /** Files the run changed, by path: lines added and removed in all. */
+        private final Map<String, long[]> changes = new LinkedHashMap<>();
+
+        Listener(int steps) {
+            this.steps = steps;
+        }
 
         @Override
         public void onStepStarted(int step) {
@@ -482,6 +535,13 @@ final class ChatView {
         public void onToolResult(ToolCall call, ToolResult result) {
             fx(() -> {
                 setToolResult(call.id(), result);
+                if (!result.error()) {
+                    for (FileDiff d : ToolDiffs.changes(result.content())) {
+                        long[] counts = changes.computeIfAbsent(d.path(), k -> new long[2]);
+                        counts[0] += d.added();
+                        counts[1] += d.removed();
+                    }
+                }
                 startThinking();
             });
         }
@@ -503,9 +563,13 @@ final class ChatView {
                     switch (result.outcome()) {
                         case FAILED -> addNote(MSG.get("chat.run.failed", describe(result.error())), true);
                         case CANCELLED -> addNote(MSG.get("chat.run.cancelled"), false);
-                        case MAX_STEPS -> addNote(MSG.get("chat.run.max.steps", MAX_STEPS), false);
+                        case MAX_STEPS -> addNote(MSG.get("chat.run.max.steps", steps), false);
                         case COMPLETED -> { }
                     }
+                    if (!changes.isEmpty()) {
+                        addChanges(changes);
+                    }
+                    loadInstructions(); // the run may have changed them
                 }
                 currentRun = null;
                 currentAssistant = null;
@@ -553,18 +617,29 @@ final class ChatView {
     // ---- nodes --------------------------------------------------------------------------------
 
     private Node buildEmptyState() {
-        StackPane mark = new StackPane(Icons.icon(Icons.SPARKLE, 30));
+        StackPane mark = new StackPane(Icons.icon(workspace != null ? Icons.FOLDER : Icons.SPARKLE, 30));
         mark.getStyleClass().add("bs-hero-mark");
         mark.setMinSize(64, 64);
         mark.setMaxSize(64, 64);
-        Label title = Ui.title(MSG.get("chat.empty.title"));
-        Label caption = Ui.caption(MSG.get("chat.empty.hint"));
+        boolean project = workspace != null;
+        Label title = Ui.title(project ? MSG.get("chat.empty.project.title", projectName)
+                : MSG.get("chat.empty.title"));
+        Label caption = Ui.caption(project ? MSG.get("chat.empty.project.hint", ProjectPicker.shortPath(workspace))
+                : MSG.get("chat.empty.hint"));
+        caption.setWrapText(true);
+        caption.setMaxWidth(560);
+        caption.setAlignment(Pos.CENTER);
+        caption.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
         FlowPane suggestions = new FlowPane(8, 8);
         suggestions.setAlignment(Pos.CENTER);
         suggestions.setMaxWidth(620);
         // The model gets English instructions; it answers in the language the user writes in.
-        for (String suggestion : List.of(MSG.get("chat.suggestion.time"), MSG.get("chat.suggestion.osgi"),
-                MSG.get("chat.suggestion.haiku"), MSG.get("chat.suggestion.weekend"))) {
+        List<String> chips = project
+                ? List.of(MSG.get("chat.suggestion.project.overview"), MSG.get("chat.suggestion.project.build"),
+                        MSG.get("chat.suggestion.project.todo"))
+                : List.of(MSG.get("chat.suggestion.time"), MSG.get("chat.suggestion.osgi"),
+                        MSG.get("chat.suggestion.haiku"), MSG.get("chat.suggestion.weekend"));
+        for (String suggestion : chips) {
             Button chip = Ui.secondary(suggestion);
             chip.getStyleClass().add("bs-suggestion");
             chip.setOnAction(e -> {
@@ -639,7 +714,17 @@ final class ChatView {
             return;
         }
         Label result = (Label) card.getChildren().get(1);
-        result.setText("→ " + truncate(toolResult.content(), 600));
+        List<FileDiff> diffs = toolResult.error() ? List.of() : ToolDiffs.in(toolResult.content());
+        if (!diffs.isEmpty()) {
+            // A tool that changed files: its first line says what, the diff shows how.
+            result.setText("→ " + truncate(toolResult.content().lines().findFirst().orElse(""), 300));
+            DiffView view = new DiffView();
+            view.setMaxVisibleLines(14);
+            view.setDiffs(diffs);
+            card.getChildren().add(view);
+        } else {
+            result.setText("→ " + truncate(toolResult.content(), 600));
+        }
         result.getStyleClass().remove(Styles.MUTED);
         if (toolResult.error()) {
             card.getStyleClass().add("bs-tool-error");
@@ -715,6 +800,124 @@ final class ChatView {
                 LOG.log(Level.WARNING, MSG.get("chat.link.failed", uri, describe(e)));
             }
         });
+    }
+
+    /** The files a run changed, under its answer. */
+    private void addChanges(Map<String, long[]> changes) {
+        VBox card = new VBox(4);
+        card.getStyleClass().add("bs-tool");
+        Label title = Ui.caption(MSG.get("chat.changes.title", changes.size()));
+        title.setStyle("-fx-font-weight: bold;");
+        card.getChildren().add(title);
+        changes.forEach((path, counts) -> {
+            Label file = Ui.mono(path);
+            Label added = Ui.caption("+" + counts[0]);
+            added.getStyleClass().add(Styles.TEXT_SUCCESS);
+            Label removed = Ui.caption("\u2212" + counts[1]);
+            removed.getStyleClass().add(Styles.TEXT_DANGER);
+            HBox row = new HBox(10, file, Ui.hspacer(), added, removed);
+            row.setAlignment(Pos.CENTER_LEFT);
+            card.getChildren().add(row);
+        });
+        card.setMaxWidth(COLUMN_WIDTH * 0.6);
+        HBox row = new HBox(card);
+        row.setPadding(new Insets(0, 0, 0, 42));
+        addRow(row);
+    }
+
+    // ---- projects -----------------------------------------------------------------------------
+
+    /** Any thread: the project store came or went. */
+    void projectsChanged() {
+        Platform.runLater(() -> {
+            if (!disposed) {
+                projectPicker.reload();
+            }
+        });
+    }
+
+    /** Works in another project folder (null: none) from a new chat; the list shows that folder's chats. */
+    private void setProject(Path folder, String name) {
+        if (java.util.Objects.equals(folder, workspace)) {
+            return;
+        }
+        if (currentRun != null) {
+            currentRun.cancel();
+        }
+        workspace = folder;
+        projectName = name;
+        instructions = null;
+        projectPicker.setCurrent(folder, name);
+        setShown(modeBox, folder != null);
+        conversations.setWorkspace(folder);
+        newChat();
+        emptyState.getChildren().setAll(buildEmptyState());
+        if (folder != null) {
+            Path checked = folder;
+            page.background(() -> {
+                if (!Files.isDirectory(checked)) {
+                    Platform.runLater(() -> {
+                        if (!disposed && checked.equals(workspace)) {
+                            addNote(MSG.get("chat.project.missing", checked), true);
+                        }
+                    });
+                }
+            });
+            loadInstructions();
+        }
+    }
+
+    /** Reads the project's instruction files off the FX thread. Their text goes to the model as is. */
+    private void loadInstructions() {
+        Path folder = workspace;
+        if (folder == null) {
+            return;
+        }
+        page.background(() -> {
+            StringBuilder sb = new StringBuilder();
+            for (String name : INSTRUCTION_FILES) {
+                Path file = folder.resolve(name);
+                try {
+                    if (Files.isRegularFile(file) && Files.size(file) <= MAX_INSTRUCTIONS_BYTES) {
+                        String text = Files.readString(file, StandardCharsets.UTF_8).strip();
+                        if (!text.isEmpty()) {
+                            sb.append("Instructions from ").append(name).append(":\n").append(text).append("\n\n");
+                        }
+                    }
+                } catch (IOException | RuntimeException e) {
+                    LOG.log(Level.DEBUG, "Can't read " + file, e);
+                }
+            }
+            String text = sb.isEmpty() ? null : sb.toString().strip();
+            Platform.runLater(() -> {
+                if (folder.equals(workspace)) {
+                    instructions = text;
+                }
+            });
+        });
+    }
+
+    private static StringConverter<AgentMode> modeNames() {
+        return new StringConverter<>() {
+            @Override
+            public String toString(AgentMode mode) {
+                return mode == null ? "" : switch (mode) {
+                    case ASK -> MSG.get("chat.mode.ask");
+                    case ACCEPT_EDITS -> MSG.get("chat.mode.accept");
+                    case PLAN -> MSG.get("chat.mode.plan");
+                };
+            }
+
+            @Override
+            public AgentMode fromString(String text) {
+                return null;
+            }
+        };
+    }
+
+    private static void setShown(Node node, boolean visible) {
+        node.setVisible(visible);
+        node.setManaged(visible);
     }
 
     private static String truncate(String s, int max) {

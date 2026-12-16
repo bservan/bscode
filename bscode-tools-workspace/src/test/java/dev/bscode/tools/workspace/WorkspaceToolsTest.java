@@ -244,7 +244,7 @@ class WorkspaceToolsTest {
         Path f = write("a.txt", "one\ntwo\nthree\n");
         String result = ok("edit_file", "path", "a.txt", "old_string", "two", "new_string", "2").content();
         assertEquals("one\n2\nthree\n", Files.readString(f));
-        assertTrue(result.startsWith("Changed a.txt (+1 -1 lines).\n@@"), result);
+        assertTrue(result.startsWith("Changed a.txt (+1 -1 lines).\n--- a/a.txt\n+++ b/a.txt\n@@"), result);
         assertTrue(result.contains("\n-two\n+2\n"), result);
     }
 

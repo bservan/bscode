@@ -1,6 +1,7 @@
 package dev.bscode.ui.chat;
 
 import java.lang.System.Logger;
+import java.nio.file.Path;
 import java.lang.System.Logger.Level;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,6 +61,8 @@ final class ConversationList {
 
     private int limit = PAGE;
     private int generation;
+    /** The project folder whose conversations are listed; null: those without one. */
+    private Path workspace;
     /** The conversation shown in the chat, or null for a new one. */
     private String current;
     private boolean updating;
@@ -126,6 +129,14 @@ final class ConversationList {
         selectCurrent();
     }
 
+    /** Lists the conversations of another project folder (null: those without one). */
+    void setWorkspace(Path folder) {
+        workspace = folder;
+        limit = PAGE;
+        current = null;
+        reload();
+    }
+
     /** Loads the list again (FX thread). */
     void reload() {
         ConversationStore store = page.store();
@@ -138,9 +149,10 @@ final class ConversationList {
         }
         int request = ++generation;
         int size = limit;
+        Path folder = workspace;
         page.background(() -> {
             try {
-                Page<ConversationSummary> loaded = store.list(PageRequest.first(size));
+                Page<ConversationSummary> loaded = store.list(PageRequest.first(size), folder);
                 fx(() -> {
                     if (request == generation) {
                         failure = null;

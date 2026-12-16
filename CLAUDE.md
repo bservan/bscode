@@ -46,7 +46,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   mechanism over bypassing it (the MCP SDK's `McpJsonMapperSupplier` / `JsonSchemaValidatorSupplier`
   come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
   `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`, `bscode-net-api`,
-  `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`, `bscode-ui-markdown`.
+  `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`, `bscode-ui-markdown`, `bscode-diff`,
+  `bscode-ui-diff`.
 - **Going online.** Build HTTP clients from the `NetworkService` (`bscode-net-api`), never
   `HttpClient.newBuilder()` alone: `newHttpClient()`, or `configure(builder)` for a builder an SDK made;
   other client libraries (OkHttp…) take `proxySelector()`, `sslContext()`/`trustManager()`,
@@ -293,7 +294,13 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     commit/rollback, parameter and column types, concurrent writes, pool limit and timeout, handles
     and release, all against real SQLite files. `bscode-data-sqlite`: file location, pragmas, names.
     `bscode-conversation-store`: on the real stack (data-jdbc over data-sqlite): messages with tool
-    calls round-trip, paging, rename, delete, restart.
+    calls round-trip, paging, rename, delete, restart, listing by project folder, a database from before
+    projects. `bscode-project-store`: reopening, find/rename/remove, restart.
+  - `bscode-tools-workspace`: confinement (`..`, absolute paths, links out, `.git`), reading, listing
+    with and without git, search, edits (unique, ambiguous, CRLF, new files), previews, commands (exit
+    code, time limit and cancel stop the whole tree, output cut, proxy variables). `bscode-diff`: Myers
+    diff, hunks, unified format both ways. `bscode-ui-diff`: the rows a diff is shown as.
+    `bscode-ui-chat`: `ToolDiffs` (a diff a tool reports making vs. one a command printed).
   - `bscode-ui-markdown`: inline styles, links and pictures, block structure (the screenshot's answer,
     code, tables, task lists), block keys while text streams in, copied text (list markers, table
     tabs), word boundaries. The JavaFX rendering itself is checked by hand.
@@ -347,10 +354,12 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    through the host), `bscode-oauth` (MCP-spec OAuth: discovery, DCR, PKCE, loopback, refresh),
    `bscode-integration-kit`, GitHub (token), GitLab and Atlassian Cloud (OAuth or tokens). Tested against
    fakes only. Not yet: Jira/Confluence Data Center (native REST + PAT).
-8. Projects (branch `feat/projects`), in order: ~~agent modes, tool context, previews~~ (done 2026-12-17);
-   workspace tools plugin (read/list/glob/grep/edit/write files confined to the folder, run commands with
-   `bscode-process`, timeouts, output limits); project store + conversations tied to a project; UI (open a
-   folder, mode switch, approval with a diff view, changed-files summary); git awareness (branch, remote).
+8. Projects (branch `feat/projects`), in order: ~~agent modes, tool context, previews~~; ~~workspace tools
+   plugin~~; ~~project store + conversations tied to a project folder~~; ~~UI: project picker in the chat,
+   mode switch (per chat, Ask on every new one), approval with a diff view, diffs in tool cards,
+   changed-files summary, `AGENTS.md`/`CLAUDE.md` as instructions~~ (all done 2026-12-17); git awareness
+   (branch, remote). Not yet: the project folder's own settings (rename from the UI), undo of a run's edits.
+   A result counts as a change when it is one summary line followed by a unified diff (`ToolDiffs`).
 9. Jira tasks page (assigned to me, update status/comment; one REST client for Cloud and Data Center).
 10. GitLab/GitHub pages for the project's repository (merge requests, branches, issues) and PR review.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).

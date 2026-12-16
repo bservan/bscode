@@ -224,7 +224,7 @@ final class FileTools {
         String verb = change.before() == null ? "Created " : "Changed ";
         StringBuilder sb = new StringBuilder(verb).append(change.shown()).append(" (+").append(diff.added())
                 .append(" -").append(diff.removed()).append(" lines).\n");
-        List<String> lines = UnifiedDiff.format(diff).lines().skip(2).toList();
+        List<String> lines = UnifiedDiff.format(diff).lines().toList(); // with ---/+++: the chat shows it as a diff
         lines.stream().limit(RESULT_DIFF_LINES).forEach(l -> sb.append(l).append('\n'));
         if (lines.size() > RESULT_DIFF_LINES) {
             sb.append("[diff cut; read the file to see the rest]\n");
