@@ -72,6 +72,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId></dependency>
     <!-- Markdown in the chat: commonmark-java and its extensions are bundles (autolink brings org.nibor.autolink) -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-settings</artifactId></dependency>
@@ -90,6 +91,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-secret-keychain-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-settings-i18n</artifactId></dependency>

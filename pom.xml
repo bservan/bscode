@@ -31,6 +31,8 @@
     <module>bscode-ui-kit-i18n</module>
     <module>bscode-ui-markdown</module>
     <module>bscode-ui-markdown-i18n</module>
+    <module>bscode-ui-diff</module>
+    <module>bscode-ui-diff-i18n</module>
     <module>bscode-core-agent</module>
     <module>bscode-core-agent-i18n</module>
     <module>bscode-kotlin</module>
@@ -125,6 +127,8 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>org.commonmark</groupId><artifactId>commonmark</artifactId><version>${commonmark.version}</version></dependency>
       <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-tables</artifactId><version>${commonmark.version}</version></dependency>
       <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-strikethrough</artifactId><version>${commonmark.version}</version></dependency>

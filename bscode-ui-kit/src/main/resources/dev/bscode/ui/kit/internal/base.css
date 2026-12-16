@@ -476,3 +476,27 @@
     -fx-font-size: 0.86em;
     -fx-effect: none;
 }
+
+/* ---- diffs (bscode-ui-diff) ---- */
+.bs-diff {
+    -fx-background-color: -bs-code-bg;
+    -fx-background-radius: 8;
+    -fx-border-color: -bs-border;
+    -fx-border-radius: 8;
+    -fx-padding: 1;
+}
+.bs-diff > .viewport { -fx-background-color: transparent; }
+.bs-diff-rows { -fx-background-color: -bs-code-bg; -fx-padding: 2 0; }
+.bs-diff-row { -fx-padding: 0 8 0 0; }
+.bs-diff-file { -fx-background-color: -bs-surface-2; -fx-padding: 5 8; }
+.bs-diff-path { -fx-font-weight: bold; -fx-text-fill: -bs-text; }
+.bs-diff-hunk { -fx-background-color: -bs-accent-soft; -fx-padding: 1 8; }
+.bs-diff-hunk .bs-diff-text { -fx-text-fill: -bs-text-muted; }
+.bs-diff-added { -fx-background-color: -bs-success-soft; }
+.bs-diff-removed { -fx-background-color: -bs-danger-soft; }
+.bs-diff-number { -fx-text-fill: -bs-text-muted; -fx-padding: 0 6 0 0; }
+.bs-diff-sign { -fx-text-fill: -bs-text-muted; -fx-padding: 0 4; }
+.bs-diff-added .bs-diff-sign { -fx-text-fill: -bs-success; }
+.bs-diff-removed .bs-diff-sign { -fx-text-fill: -bs-danger; }
+.bs-diff-text { -fx-text-fill: -bs-text; }
+.bs-diff-note { -fx-padding: 2 8; }
