@@ -14,6 +14,13 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - **Plugin distribution:** both a local `plugins/` folder (Felix FileInstall, done) and a remote
   repository with signed bundles (not built yet).
 - **Integrations go through MCP servers where one exists**; write a native bundle only for deep features.
+- **(2026-12-17) Projects, task and repository pages.** The agent can work in a project folder (read, edit,
+  search files, run commands) like Claude Code or Codex. Approval modes per chat: Ask (default; a diff or
+  the command for each change), Accept edits (`RiskLevel.EDIT` runs without asking, commands still ask),
+  Plan (read-only tools only). Pages for Jira tasks and for GitLab/GitHub repositories (merge requests,
+  branches, issues, PR review with a diff view and an agent review the user edits before posting) use the
+  services' **REST APIs with tokens**, not MCP: an OAuth token made for an MCP server is accepted only
+  there. The agent keeps using the MCP servers.
 
 ## Architecture rules
 
@@ -336,4 +343,14 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    Not yet: syntax highlighting in code blocks, color emoji, auto-scroll while dragging a selection,
    selection across two messages, Markdown in tool results.
 6. Plugin manager page + remote repository with signed bundles.
+6b. Integrations (2026-12-17, branch `feat/integrations`): `bscode-mcp-api` (plugins open remote MCP servers
+   through the host), `bscode-oauth` (MCP-spec OAuth: discovery, DCR, PKCE, loopback, refresh),
+   `bscode-integration-kit`, GitHub (token), GitLab and Atlassian Cloud (OAuth or tokens). Tested against
+   fakes only. Not yet: Jira/Confluence Data Center (native REST + PAT).
+8. Projects (branch `feat/projects`), in order: ~~agent modes, tool context, previews~~ (done 2026-12-17);
+   workspace tools plugin (read/list/glob/grep/edit/write files confined to the folder, run commands with
+   `bscode-process`, timeouts, output limits); project store + conversations tied to a project; UI (open a
+   folder, mode switch, approval with a diff view, changed-files summary); git awareness (branch, remote).
+9. Jira tasks page (assigned to me, update status/comment; one REST client for Cloud and Data Center).
+10. GitLab/GitHub pages for the project's repository (merge requests, branches, issues) and PR review.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).
