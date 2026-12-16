@@ -105,7 +105,10 @@ final class Discovery {
             }
             String named = Saved.text(n, "resource");
             if (named != null && !covers(named, resource)) {
-                throw new IOException(MSG.get("oauth.wrong.resource", named));
+                if (challenge.resourceMetadata() != null) {
+                    throw new IOException(MSG.get("oauth.wrong.resource", named)); // the server pointed here
+                }
+                continue; // a guessed address describes another resource on the same host
             }
             List<String> scopes = new ArrayList<>();
             n.path("scopes_supported").forEach(s -> scopes.add(s.asText()));

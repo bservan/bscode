@@ -225,7 +225,7 @@ final class ConnectionsView {
         /** The connection's own actions (sign in, sign out…), rebuilt on every render. */
         private final HBox extra = new HBox(8);
         /** The action running now, or null. */
-        private String running;
+        private ConnectionAction running;
         /** What the card shows; while a test runs, CHECKING. */
         ConnectionStatus shown = ConnectionStatus.UNKNOWN;
         private boolean testing;
@@ -301,7 +301,7 @@ final class ConnectionsView {
             if (running != null || disposed) {
                 return;
             }
-            running = action.id();
+            running = action;
             render();
             page.run(connection, action.run(), result -> {
                 running = null;
@@ -360,11 +360,24 @@ final class ConnectionsView {
             checked.setText(when == null ? "" : when);
 
             extra.getChildren().clear();
-            for (ConnectionAction action : connectionActions()) {
-                Button button = action.primary() ? Ui.primary(action.label()) : Ui.secondary(action.label());
-                button.setDisable(running != null || testing);
-                button.setOnAction(e -> run(action));
+            ConnectionAction current = running;
+            if (current != null) {
+                // Only the running action: as Cancel when it can be stopped (a sign-in waiting for the browser).
+                Runnable cancel = current.cancel();
+                Button button = Ui.secondary(cancel != null ? MSG.get("connections.cancel") : current.label());
+                button.setDisable(cancel == null);
+                button.setOnAction(e -> {
+                    button.setDisable(true);
+                    Thread.ofVirtual().start(cancel);
+                });
                 extra.getChildren().add(button);
+            } else {
+                for (ConnectionAction action : connectionActions()) {
+                    Button button = action.primary() ? Ui.primary(action.label()) : Ui.secondary(action.label());
+                    button.setDisable(testing);
+                    button.setOnAction(e -> run(action));
+                    extra.getChildren().add(button);
+                }
             }
             show(extra, !extra.getChildren().isEmpty());
 

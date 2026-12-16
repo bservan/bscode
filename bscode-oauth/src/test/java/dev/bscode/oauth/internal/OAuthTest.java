@@ -316,6 +316,17 @@ class OAuthTest {
     }
 
     @Test
+    void aResourceWithoutMetadataFallsBackToItsOrigin() throws Exception {
+        server.challengeNamesMetadata = false;
+        OAuthSession session = session(oauth(), OAuthSettings.builder("work",
+                URI.create(server.base() + "/nothing/here")).build());
+        IOException e = assertThrows(IOException.class, session::signIn);
+        assertTrue(e.getMessage().contains("doesn't say where to sign in"), e.getMessage());
+        assertEquals(1, server.count("/.well-known/oauth-authorization-server"), "the origin was asked");
+        assertTrue(opened.isEmpty());
+    }
+
+    @Test
     void aPreRegisteredClientSkipsRegistration() throws Exception {
         server.preRegistered = "bscode-app";
         OAuthSession session = session(oauth(), OAuthSettings.builder("work", server.resource())

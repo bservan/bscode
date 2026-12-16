@@ -182,14 +182,14 @@ final class Session implements OAuthSession {
             URI target = st.resource();
             Discovery.Challenge challenge = Discovery.probe(http, target);
             Discovery.Resource resource = Discovery.resource(http, target, challenge);
-            URI issuer = st.authorizationServer()
-                    .orElse(resource != null ? resource.authorizationServers().getFirst() : null);
-            if (issuer == null) {
-                throw new IOException(MSG.get("oauth.no.metadata", target));
-            }
+            // Without metadata of its own, the resource's origin is the authorization server (as in
+            // the MCP specification of 2025-03-26, which some servers still follow).
+            URI issuer = st.authorizationServer().orElse(resource != null
+                    ? resource.authorizationServers().getFirst() : URI.create(target.getScheme() + "://" + target.getRawAuthority()));
             Discovery.Server server = Discovery.server(http, issuer);
             if (server == null) {
-                throw new IOException(MSG.get("oauth.no.server.metadata", issuer));
+                throw new IOException(st.authorizationServer().isEmpty() && resource == null
+                        ? MSG.get("oauth.no.metadata", target) : MSG.get("oauth.no.server.metadata", issuer));
             }
             if (!server.codeChallengeMethods().contains("S256")) {
                 throw new IOException(MSG.get("oauth.no.pkce", issuer));
