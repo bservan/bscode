@@ -336,6 +336,66 @@
     -fx-padding: 10 15;
 }
 
+/* ---------- Markdown (bscode-ui-markdown) ---------- */
+
+.bs-md-text { -fx-fill: -bs-text; }
+.bs-bubble-user .bs-md-text { -fx-fill: -bs-accent-text; }
+.bs-md-strong { -fx-font-weight: bold; }
+.bs-md-em { -fx-font-style: italic; }
+.bs-md-strike { -fx-strikethrough: true; }
+.bs-md-code { -fx-font-family: "Monospaced"; -fx-font-size: 0.92em; }
+.bs-md-code-bg { -fx-fill: -bs-code-bg; }
+.bs-md-link { -fx-fill: -bs-accent; -fx-underline: true; }
+.bs-md-selection { -fx-fill: -bs-accent; -fx-opacity: 0.3; }
+.bs-bubble-user .bs-md-selection { -fx-fill: -bs-accent-text; -fx-opacity: 0.35; }
+
+.bs-md-h1 { -fx-font-size: 1.45em; -fx-font-weight: bold; }
+.bs-md-h2 { -fx-font-size: 1.3em; -fx-font-weight: bold; }
+.bs-md-h3 { -fx-font-size: 1.15em; -fx-font-weight: bold; }
+.bs-md-h4, .bs-md-h5, .bs-md-h6 { -fx-font-weight: bold; }
+
+.bs-md-bullet { -fx-fill: -bs-text; }
+.bs-md-bullet-ring { -fx-fill: transparent; -fx-stroke: -bs-text; -fx-stroke-width: 1.2; }
+.bs-md-task { -fx-padding: 0; }
+
+.bs-md-quote {
+    -fx-border-color: transparent transparent transparent -bs-border;
+    -fx-border-width: 0 0 0 3;
+    -fx-padding: 2 0 2 12;
+}
+.bs-md-quote .bs-md-text { -fx-fill: -bs-text-muted; }
+
+.bs-md-codeblock {
+    -fx-background-color: -bs-code-bg;
+    -fx-background-radius: 8;
+    -fx-border-color: -bs-border;
+    -fx-border-radius: 8;
+}
+.bs-md-code-header {
+    -fx-padding: 3 4 3 12;
+    -fx-border-color: transparent transparent -bs-border transparent;
+}
+.bs-md-code-lang { -fx-font-size: 0.86em; -fx-text-fill: -bs-text-muted; }
+.bs-md-copy { -fx-padding: 4; }
+.bs-md-code-body { -fx-padding: 10 12; }
+.bs-md-code-block { -fx-font-family: "Monospaced"; -fx-font-size: 0.92em; }
+
+.bs-md-hr {
+    -fx-background-color: -bs-border;
+    -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1;
+}
+
+.bs-md-table {
+    -fx-border-color: -bs-border;
+    -fx-border-width: 1 0 0 1;
+}
+.bs-md-cell, .bs-md-cell-head {
+    -fx-padding: 6 10;
+    -fx-border-color: -bs-border;
+    -fx-border-width: 0 1 1 0;
+}
+.bs-md-cell-head { -fx-background-color: -bs-surface-2; }
+
 .bs-avatar {
     -fx-background-color: -bs-accent-soft;
     -fx-background-radius: 999;
