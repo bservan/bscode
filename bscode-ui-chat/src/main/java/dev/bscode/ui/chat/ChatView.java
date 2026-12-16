@@ -1,5 +1,8 @@
 package dev.bscode.ui.chat;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,10 +27,12 @@ import dev.bscode.api.tool.ToolResult;
 import dev.bscode.conversation.Conversation;
 import dev.bscode.conversation.ConversationStore;
 import dev.bscode.conversation.ConversationSummary;
+import dev.bscode.process.Browser;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
 import dev.bscode.ui.kit.Texts;
 import dev.bscode.ui.kit.Ui;
+import dev.bscode.ui.markdown.MarkdownView;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;
@@ -36,13 +41,10 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
@@ -91,7 +93,7 @@ final class ChatView {
     private final List<ChatMessage> history = new ArrayList<>();
     private final Map<String, VBox> toolCards = new HashMap<>();
     private AgentRun currentRun;
-    private Label currentAssistant;
+    private MarkdownView currentAssistant;
     private Node thinking;
     private int conversationId;
     /** Where the conversation shown is saved. */
@@ -381,7 +383,7 @@ final class ChatView {
                 case USER -> addUserMessage(m.content());
                 case ASSISTANT -> {
                     if (!m.content().isBlank()) {
-                        addAssistantMessage().setText(m.content());
+                        addAssistantMessage().setMarkdown(m.content());
                     }
                     m.toolCalls().forEach(this::addToolCall);
                 }
@@ -464,7 +466,7 @@ final class ChatView {
                 if (currentAssistant == null) {
                     currentAssistant = addAssistantMessage();
                 }
-                currentAssistant.setText(currentAssistant.getText() + delta);
+                currentAssistant.append(delta);
             });
         }
 
@@ -592,8 +594,8 @@ final class ChatView {
     }
 
     private void addUserMessage(String text) {
-        Label body = Ui.text(text);
-        copyMenu(body);
+        MarkdownView body = new MarkdownView();
+        body.setPlainText(text); // what the user typed, as typed
         VBox bubble = new VBox(body);
         bubble.getStyleClass().add("bs-bubble-user");
         bubble.maxWidthProperty().bind(column.widthProperty().multiply(0.75));
@@ -601,9 +603,9 @@ final class ChatView {
         addRow(row);
     }
 
-    private Label addAssistantMessage() {
-        Label body = Ui.text("");
-        copyMenu(body);
+    private MarkdownView addAssistantMessage() {
+        MarkdownView body = new MarkdownView();
+        body.setOnLink(ChatView::openLink);
         VBox bubble = new VBox(body);
         bubble.getStyleClass().add("bs-bubble-assistant");
         bubble.maxWidthProperty().bind(column.widthProperty().multiply(0.85));
@@ -693,14 +695,26 @@ final class ChatView {
         return avatar;
     }
 
-    private static void copyMenu(Label label) {
-        MenuItem copy = new MenuItem(MSG.get("chat.copy"));
-        copy.setOnAction(e -> {
-            ClipboardContent content = new ClipboardContent();
-            content.putString(label.getText());
-            javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+    /** Opens a link from an answer in the browser: web and mail links only, never files or programs. */
+    private static void openLink(String link) {
+        URI uri;
+        try {
+            uri = new URI(link.strip());
+        } catch (URISyntaxException e) {
+            LOG.log(Level.DEBUG, "Not a link: {0}", link);
+            return;
+        }
+        if (!Browser.canOpen(uri)) {
+            LOG.log(Level.INFO, MSG.get("chat.link.refused", uri));
+            return;
+        }
+        Thread.ofVirtual().name("bscode-open-link").start(() -> {
+            try {
+                Browser.open(uri);
+            } catch (IOException | RuntimeException e) {
+                LOG.log(Level.WARNING, MSG.get("chat.link.failed", uri, describe(e)));
+            }
         });
-        label.setContextMenu(new ContextMenu(copy));
     }
 
     private static String truncate(String s, int max) {
