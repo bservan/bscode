@@ -56,6 +56,9 @@
     <module>bscode-process-i18n</module>
     <module>bscode-mcp-json</module>
     <module>bscode-mcp-api</module>
+    <module>bscode-oauth-api</module>
+    <module>bscode-oauth</module>
+    <module>bscode-oauth-i18n</module>
     <module>bscode-mcp-host</module>
     <module>bscode-mcp-host-i18n</module>
     <module>bscode-ui-shell</module>
@@ -137,6 +140,9 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-anthropic-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><version>${project.version}</version></dependency>
