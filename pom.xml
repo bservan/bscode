@@ -61,6 +61,14 @@
     <module>bscode-oauth-i18n</module>
     <module>bscode-mcp-host</module>
     <module>bscode-mcp-host-i18n</module>
+    <module>bscode-integration-kit</module>
+    <module>bscode-integration-kit-i18n</module>
+    <module>bscode-integration-atlassian</module>
+    <module>bscode-integration-atlassian-i18n</module>
+    <module>bscode-integration-gitlab</module>
+    <module>bscode-integration-gitlab-i18n</module>
+    <module>bscode-integration-github</module>
+    <module>bscode-integration-github-i18n</module>
     <module>bscode-ui-shell</module>
     <module>bscode-ui-shell-i18n</module>
     <module>bscode-ui-chat</module>
@@ -143,6 +151,14 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-kit</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-kit-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-atlassian</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-atlassian-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-gitlab</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-gitlab-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-github</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-github-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><version>${project.version}</version></dependency>
