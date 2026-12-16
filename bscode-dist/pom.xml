@@ -42,6 +42,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit</artifactId></dependency>
     <!-- The Anthropic SDK as a bundle, with Kotlin, Jackson modules and OpenTelemetry API as bundles -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-anthropic-sdk</artifactId></dependency>
