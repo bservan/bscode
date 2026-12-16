@@ -43,6 +43,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-diff</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-i18n</artifactId></dependency>

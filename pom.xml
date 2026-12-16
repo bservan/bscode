@@ -53,6 +53,7 @@
     <module>bscode-net-i18n</module>
     <module>bscode-connection-api</module>
     <module>bscode-process</module>
+    <module>bscode-diff</module>
     <module>bscode-process-i18n</module>
     <module>bscode-mcp-json</module>
     <module>bscode-mcp-api</module>
@@ -148,6 +149,7 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-anthropic-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-diff</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-i18n</artifactId><version>${project.version}</version></dependency>
