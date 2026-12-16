@@ -48,6 +48,8 @@
     <module>bscode-provider-anthropic</module>
     <module>bscode-provider-anthropic-i18n</module>
     <module>bscode-tools-basic</module>
+    <module>bscode-tools-workspace</module>
+    <module>bscode-tools-workspace-i18n</module>
     <module>bscode-net-api</module>
     <module>bscode-net</module>
     <module>bscode-net-i18n</module>
@@ -150,6 +152,8 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-diff</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-workspace</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-workspace-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-i18n</artifactId><version>${project.version}</version></dependency>

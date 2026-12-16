@@ -15,7 +15,7 @@
 
   <properties>
     <app.dir>${project.build.directory}/bscode</app.dir>
-    <plugin.artifacts>bscode-provider-openai,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n,bscode-provider-xai,bscode-provider-xai-i18n,bscode-provider-deepseek,bscode-provider-deepseek-i18n,bscode-provider-qwen,bscode-provider-qwen-i18n,bscode-provider-gemini,bscode-provider-gemini-i18n,bscode-provider-anthropic,bscode-provider-anthropic-i18n,bscode-integration-github,bscode-integration-github-i18n</plugin.artifacts>
+    <plugin.artifacts>bscode-provider-openai,bscode-tools-workspace,bscode-tools-workspace-i18n,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n,bscode-provider-xai,bscode-provider-xai-i18n,bscode-provider-deepseek,bscode-provider-deepseek-i18n,bscode-provider-qwen,bscode-provider-qwen-i18n,bscode-provider-gemini,bscode-provider-gemini-i18n,bscode-provider-anthropic,bscode-provider-anthropic-i18n,bscode-integration-github,bscode-integration-github-i18n</plugin.artifacts>
     <launcher.artifacts>bscode-launcher,org.apache.felix.framework</launcher.artifacts>
   </properties>
 
@@ -44,6 +44,8 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-diff</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-workspace</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-workspace-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-i18n</artifactId></dependency>
