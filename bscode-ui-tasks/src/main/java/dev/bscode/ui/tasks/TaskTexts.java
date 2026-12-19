@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 import dev.bscode.i18n.Messages;
+import dev.bscode.ui.kit.Errors;
 import dev.bscode.jira.JiraIssue;
 import dev.bscode.net.http.MissingSignInException;
 import dev.bscode.jira.StatusCategory;
@@ -43,8 +44,7 @@ final class TaskTexts {
     }
 
     private static String message(Throwable e) {
-        String m = e.getMessage();
-        return m == null || m.isBlank() ? e.getClass().getSimpleName() : m;
+        return Errors.describe(e);
     }
 
     static String date(Instant when, Locale locale, ZoneId zone) {

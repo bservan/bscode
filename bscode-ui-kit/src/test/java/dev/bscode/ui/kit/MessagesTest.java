@@ -8,7 +8,7 @@ class MessagesTest {
 
     @Test
     void everyTextIsDefinedAndUsed() throws Exception {
-        // keys built from ids: appearance.theme.<id>, appearance.accent.<id>, appearance.size.<id>
-        TranslationCheck.checkBundle("appearance.theme.", "appearance.accent.", "appearance.size.");
+        // keys built from ids: appearance.theme.<id>, appearance.accent.<id>, appearance.size.<id>, error.<kind>
+        TranslationCheck.checkBundle("appearance.theme.", "appearance.accent.", "appearance.size.", "error.");
     }
 }

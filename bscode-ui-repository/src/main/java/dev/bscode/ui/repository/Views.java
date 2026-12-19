@@ -19,6 +19,7 @@ import dev.bscode.i18n.Messages;
 import dev.bscode.net.http.HttpStatusException;
 import dev.bscode.net.http.MissingSignInException;
 import dev.bscode.process.Browser;
+import dev.bscode.ui.kit.Errors;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
 import dev.bscode.ui.kit.Ui;
@@ -67,7 +68,7 @@ final class Views {
 
     /** What went wrong, for the person: a missing or refused sign-in says where to fix it. */
     static String problem(String host, Exception e) {
-        String m = e.getMessage() == null || e.getMessage().isBlank() ? e.getClass().getSimpleName() : e.getMessage();
+        String m = Errors.describe(e);
         if (e instanceof MissingSignInException) {
             return MSG.get("repo.error.no.signin", host, m);
         }

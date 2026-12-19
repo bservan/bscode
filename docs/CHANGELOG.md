@@ -118,6 +118,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   in the chat's top bar, or Ctrl+B / Cmd+B).
 - Settings no longer shows which plugin (bundle) an entry comes from; the GitHub, GitLab and Atlassian
   integrations' entries are named "… (agent tools)" to tell them apart from the repository pages' accounts.
+- Errors are shown in plain words, never as a Java class name: "Couldn't connect to the server." instead
+  of "ConnectException" (Connections, chat, repository, tasks and settings pages; `Errors` in the UI kit).
 - Diff view (`bscode-ui-diff`, on the `bscode-diff` library): line numbers, added and removed lines,
   hunks, several files, in the theme's colors; the context menu copies the diff.
 - Integrations with GitHub, GitLab and Atlassian Cloud (Jira, Confluence) through their MCP servers,

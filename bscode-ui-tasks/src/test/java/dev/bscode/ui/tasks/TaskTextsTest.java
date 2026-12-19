@@ -47,7 +47,8 @@ class TaskTextsTest {
         assertTrue(signIn.contains("refused the sign-in") && signIn.contains("Not authenticated"), signIn);
         String other = TaskTexts.problem("work", new HttpStatusException(400, "jql: Bad JQL", null));
         assertTrue(other.contains("jql: Bad JQL") && !other.contains("sign-in"), other);
-        assertTrue(TaskTexts.problem("work", new IOException()).contains("IOException"));
+        String bare = TaskTexts.problem("work", new IOException());
+        assertTrue(bare.contains("Something went wrong") && !bare.contains("Exception"), bare); // never a class name
         String none = TaskTexts.problem("work", new dev.bscode.net.http.MissingSignInException("Set a token."));
         assertTrue(none.contains("Set a token.") && !none.contains("refused"), none);
     }

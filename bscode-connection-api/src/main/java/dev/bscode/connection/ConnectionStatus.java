@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import javax.net.ssl.SSLException;
 
@@ -91,15 +92,30 @@ public record ConnectionStatus(State state, String message, List<String> resourc
         return State.FAILED;
     }
 
+    /**
+     * The first real message along the causes, without the Java class names in front of it ("java.net.
+     * ConnectException: "); empty when there is none (the page then says what the state means). Never a
+     * class name: people read it.
+     */
     private static String describe(Throwable error) {
-        if (error == null) {
-            return "";
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            String m = t.getMessage();
+            if (m == null) {
+                continue;
+            }
+            m = m.strip();
+            for (String before = null; !m.equals(before);) {
+                before = m;
+                m = CLASS_PREFIX.matcher(m).replaceFirst("").strip();
+            }
+            if (!m.isEmpty()) {
+                return m;
+            }
         }
-        String message = error.getMessage();
-        if ((message == null || message.isBlank()) && error.getCause() != null) {
-            message = error.getCause().getMessage();
-        }
-        return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
+        return "";
     }
+
+    private static final Pattern CLASS_PREFIX = Pattern.compile(
+            "^(?:(?:[a-z_$][\\w$]*\\.)+)?[A-Z][\\w$]*(?:Exception|Error)(?::\\s*|$)");
 
 }

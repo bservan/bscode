@@ -136,6 +136,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   can name a program in its config that `git status`/`ls-files` would otherwise run. Remote URLs can hold
   tokens (`https://user:token@host/...`): `GitRemote` drops them; never show or store a URL from git's
   config without going through it.
+- **Errors shown to people** go through the kit's `Errors.describe(e)`: the message without Java class
+  names, or a translated sentence for the kind of error. Never `getClass().getSimpleName()` in the UI.
 - Every JavaFX dialog/Alert needs an owner: use `Dialogs.confirm/prompt/own` from the kit. Without an
   owner a modal dialog can open **behind** the main window, which then silently ignores all clicks.
 - **UI look.** Build views from the kit (`Ui.primary/secondary/ghost/danger/iconButton`, `Ui.title/heading/

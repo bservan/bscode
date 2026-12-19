@@ -21,6 +21,7 @@ import dev.bscode.git.RepositoryRef;
 import dev.bscode.i18n.Messages;
 import dev.bscode.project.Project;
 import dev.bscode.project.ProjectStore;
+import dev.bscode.ui.kit.Errors;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Texts;
 import dev.bscode.ui.kit.Ui;
@@ -180,7 +181,7 @@ final class RepositoryView {
                     .orElse(list.isEmpty() ? null : list.getFirst());
             projectBox.setValue(chosen);
             resolve();
-        }, e -> message(Views.error(MSG.get("repo.projects.failed", String.valueOf(e.getMessage())))));
+        }, e -> message(Views.error(MSG.get("repo.projects.failed", Errors.describe(e)))));
     }
 
     private static Project adHoc(Path folder) {
@@ -230,7 +231,7 @@ final class RepositoryView {
         }, e -> {
             if (g == resolveGeneration) {
                 closeTabs();
-                message(Views.error(MSG.get("repo.git.failed", String.valueOf(e.getMessage()))));
+                message(Views.error(MSG.get("repo.git.failed", Errors.describe(e))));
             }
         });
     }

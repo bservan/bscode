@@ -34,6 +34,7 @@ import dev.bscode.conversation.ConversationStore;
 import dev.bscode.conversation.ConversationSummary;
 import dev.bscode.diff.FileDiff;
 import dev.bscode.process.Browser;
+import dev.bscode.ui.kit.Errors;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
 import dev.bscode.ui.kit.Texts;
@@ -289,7 +290,7 @@ final class ChatView {
                         choices.add(new ModelChoice(p.id(), p.displayName(), m.modelId()));
                     }
                 } catch (Exception e) {
-                    errors.add(p.displayName() + ": " + e.getMessage());
+                    errors.add(p.displayName() + ": " + Errors.describe(e));
                 }
             }
             Platform.runLater(() -> {
@@ -989,7 +990,6 @@ final class ChatView {
         if (t == null) {
             return MSG.get("chat.error.unknown");
         }
-        String msg = t.getMessage();
-        return msg != null && !msg.isBlank() ? msg : t.getClass().getSimpleName();
+        return Errors.describe(t);
     }
 }

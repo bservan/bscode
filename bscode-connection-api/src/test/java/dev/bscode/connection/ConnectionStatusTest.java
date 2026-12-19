@@ -31,6 +31,13 @@ class ConnectionStatusTest {
 
         ConnectionStatus s = ConnectionStatus.failed(new IOException(null, new ConnectException("Connection refused")), null);
         assertEquals("Connection refused", s.message());
+        // never a class name: new IOException(cause) takes cause.toString() as its message
+        assertEquals("Connection refused",
+                ConnectionStatus.failed(new IOException(new ConnectException("Connection refused")), null).message());
+        assertEquals("", ConnectionStatus.failed(new ConnectException(), null).message());
+        assertEquals("", ConnectionStatus.failed(new IOException(new ConnectException()), null).message());
+        assertEquals("Error: the file is gone",
+                ConnectionStatus.failed(new IOException("Error: the file is gone"), null).message());
     }
 
     @Test

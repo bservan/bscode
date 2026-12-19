@@ -15,6 +15,7 @@ import org.osgi.service.metatype.ObjectClassDefinition;
 import dev.bscode.i18n.Messages;
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.api.secret.SecretStore;
+import dev.bscode.ui.kit.Errors;
 import dev.bscode.ui.kit.Dialogs;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
@@ -488,7 +489,7 @@ final class SettingsView {
             } catch (Exception e) {
                 fx(() -> {
                     saveButton.setDisable(false);
-                    showStatus(MSG.get("settings.save.failed", e.getMessage()), true);
+                    showStatus(MSG.get("settings.save.failed", Errors.describe(e)), true);
                     if (wasNew) {
                         isNew = true;
                     }
@@ -559,7 +560,7 @@ final class SettingsView {
                     showStatus(MSG.get("settings.deleted"), false);
                 });
             } catch (Exception e) {
-                fx(() -> showStatus(MSG.get("settings.delete.failed", e.getMessage()), true));
+                fx(() -> showStatus(MSG.get("settings.delete.failed", Errors.describe(e)), true));
             }
         });
     }

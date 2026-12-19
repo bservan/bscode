@@ -179,6 +179,15 @@ final class ConnectionsView {
         };
     }
 
+    /** What happened, when the failure came without a message of its own; null when the badge says it all. */
+    static String problem(State state) {
+        return switch (state) {
+            case UNREACHABLE -> MSG.get("connections.problem.unreachable");
+            case FAILED -> MSG.get("connections.problem.failed");
+            default -> null;
+        };
+    }
+
     /** What to do about a failure, or null. */
     static String hint(State state) {
         return switch (state) {
@@ -331,12 +340,13 @@ final class ConnectionsView {
             Ui.setBadge(badge, stateText(s.state()), tone(s.state()));
 
             boolean problem = tone(s.state()) == Tone.DANGER || s.state() == State.UNTRUSTED;
-            message.setText(s.message());
+            String text = s.message().isBlank() ? problem(s.state()) : s.message();
+            message.setText(text == null ? "" : text);
             message.getStyleClass().remove(Styles.TEXT_DANGER);
             if (problem) {
                 message.getStyleClass().add(Styles.TEXT_DANGER);
             }
-            show(message, !s.message().isBlank());
+            show(message, !message.getText().isBlank());
 
             String h = hint(s.state());
             hint.setText(h == null ? "" : h);
