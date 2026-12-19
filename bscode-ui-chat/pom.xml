@@ -18,6 +18,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-diff</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId></dependency>

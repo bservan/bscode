@@ -47,7 +47,7 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
   `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`, `bscode-net-api`,
   `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`, `bscode-ui-markdown`, `bscode-diff`,
-  `bscode-ui-diff`.
+  `bscode-ui-diff`, `bscode-git-api`/`bscode-git`.
 - **Going online.** Build HTTP clients from the `NetworkService` (`bscode-net-api`), never
   `HttpClient.newBuilder()` alone: `newHttpClient()`, or `configure(builder)` for a builder an SDK made;
   other client libraries (OkHttp…) take `proxySelector()`, `sslContext()`/`trustManager()`,
@@ -126,6 +126,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   `secret:<configName>/<attrId>` (OS keychain via the `SecretStore` service) or `env:<NAME>`.
   Resolve them with `SecretRefs.resolve(value, secretStore)`, off the FX thread (the keychain may prompt).
   `SecretStore` is registered only when a keychain exists: always treat it as optional.
+- **Running git.** Read repositories through `GitService` (`bscode-git-api`), never by running git in a
+  feature bundle. Any git command bscode runs passes `-c core.fsmonitor=false`: a folder from elsewhere
+  can name a program in its config that `git status`/`ls-files` would otherwise run. Remote URLs can hold
+  tokens (`https://user:token@host/...`): `GitRemote` drops them; never show or store a URL from git's
+  config without going through it.
 - Every JavaFX dialog/Alert needs an owner: use `Dialogs.confirm/prompt/own` from the kit. Without an
   owner a modal dialog can open **behind** the main window, which then silently ignores all clicks.
 - **UI look.** Build views from the kit (`Ui.primary/secondary/ghost/danger/iconButton`, `Ui.title/heading/
@@ -300,7 +305,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     with and without git, search, edits (unique, ambiguous, CRLF, new files), previews, commands (exit
     code, time limit and cancel stop the whole tree, output cut, proxy variables). `bscode-diff`: Myers
     diff, hunks, unified format both ways. `bscode-ui-diff`: the rows a diff is shown as.
-    `bscode-ui-chat`: `ToolDiffs` (a diff a tool reports making vs. one a command printed).
+    `bscode-ui-chat`: `ToolDiffs` (a diff a tool reports making vs. one a command printed), what the model
+    hears about the repository. `bscode-git-api`: remote URLs (every form, credentials dropped).
+    `bscode-git`: real repositories (upstream, ahead, renames, detached, a repository's fsmonitor not run).
   - `bscode-ui-markdown`: inline styles, links and pictures, block structure (the screenshot's answer,
     code, tables, task lists), block keys while text streams in, copied text (list markers, table
     tabs), word boundaries. The JavaFX rendering itself is checked by hand.
@@ -357,8 +364,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 8. Projects (branch `feat/projects`), in order: ~~agent modes, tool context, previews~~; ~~workspace tools
    plugin~~; ~~project store + conversations tied to a project folder~~; ~~UI: project picker in the chat,
    mode switch (per chat, Ask on every new one), approval with a diff view, diffs in tool cards,
-   changed-files summary, `AGENTS.md`/`CLAUDE.md` as instructions~~ (all done 2026-12-17); git awareness
-   (branch, remote). Not yet: the project folder's own settings (rename from the UI), undo of a run's edits.
+   changed-files summary, `AGENTS.md`/`CLAUDE.md` as instructions~~ (all done 2026-12-17); ~~git awareness:
+   `GitService` (status, branch, upstream, remotes), `RepositoryRef` (host + path of a remote), a badge in
+   the chat, the repository in the model's instructions~~ (done 2026-12-19). Not yet: the project folder's own settings (rename from the UI), undo of a run's edits.
    A result counts as a change when it is one summary line followed by a unified diff (`ToolDiffs`).
 9. Jira tasks page (assigned to me, update status/comment; one REST client for Cloud and Data Center).
 10. GitLab/GitHub pages for the project's repository (merge requests, branches, issues) and PR review.

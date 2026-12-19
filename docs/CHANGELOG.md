@@ -91,6 +91,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   show the diff of each change, and a summary lists the files a run changed. The project's `AGENTS.md`
   or `CLAUDE.md` is passed to the model. Recent projects are remembered, and each project has its own
   list of chats (`bscode-project-api`, `bscode-project-store`, `bscode-tools-workspace`).
+- Git awareness: in a project that is a git repository, the chat shows the branch, changed files and
+  commits to push or pull (details and remotes in its tooltip), and the agent is told the same.
+  bscode only reads repositories, never takes git's lock, and doesn't run programs a repository's
+  configuration names (`bscode-git-api`, `bscode-git`).
 - Diff view (`bscode-ui-diff`, on the `bscode-diff` library): line numbers, added and removed lines,
   hunks, several files, in the theme's colors; the context menu copies the diff.
 - Integrations with GitHub, GitLab and Atlassian Cloud (Jira, Confluence) through their MCP servers,

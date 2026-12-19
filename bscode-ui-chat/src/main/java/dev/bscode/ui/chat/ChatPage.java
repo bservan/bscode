@@ -19,6 +19,7 @@ import org.osgi.service.component.annotations.ReferencePolicyOption;
 import dev.bscode.i18n.Messages;
 import dev.bscode.api.agent.AgentService;
 import dev.bscode.conversation.ConversationStore;
+import dev.bscode.git.GitService;
 import dev.bscode.project.ProjectStore;
 import dev.bscode.api.model.ModelProvider;
 import dev.bscode.api.ui.UiContribution;
@@ -34,6 +35,7 @@ public class ChatPage implements UiContribution {
     private final AtomicReference<AgentService> agent = new AtomicReference<>();
     private final AtomicReference<ConversationStore> store = new AtomicReference<>();
     private final AtomicReference<ProjectStore> projects = new AtomicReference<>();
+    private final AtomicReference<GitService> git = new AtomicReference<>();
     /** Saves and loads, one at a time and in order: a load sees every save queued before it. */
     private ExecutorService storeWork;
     private final List<ModelProvider> providers = new CopyOnWriteArrayList<>();
@@ -82,6 +84,31 @@ public class ChatPage implements UiContribution {
         if (v != null) {
             v.projectsChanged();
         }
+    }
+
+    /** Optional: without it the chat shows no branch. */
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
+            policyOption = ReferencePolicyOption.GREEDY)
+    void setGit(GitService service) {
+        git.set(service);
+        gitChanged();
+    }
+
+    void unsetGit(GitService service) {
+        if (git.compareAndSet(service, null)) {
+            gitChanged();
+        }
+    }
+
+    private void gitChanged() {
+        ChatView v = view;
+        if (v != null) {
+            v.gitChanged();
+        }
+    }
+
+    GitService git() {
+        return git.get();
     }
 
     ProjectStore projects() {

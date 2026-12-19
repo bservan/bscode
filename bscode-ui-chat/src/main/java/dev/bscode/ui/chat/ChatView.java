@@ -104,6 +104,7 @@ final class ChatView {
     private final TextArea input = new TextArea();
     private final Button sendButton = new Button();
     private final ProjectPicker projectPicker;
+    private final GitBadge gitBadge;
     private final ComboBox<AgentMode> modeBox = new ComboBox<>();
     /** The project folder the chat works in; null for a plain chat. */
     private Path workspace;
@@ -129,8 +130,11 @@ final class ChatView {
 
         // ---- top bar: model picker
         modelBox.promptTextProperty().bind(Texts.text(MSG, "chat.model.prompt"));
-        modelBox.setPrefWidth(320);
-        modelBox.setMinWidth(140); // the model box gives way first when the window is narrow
+        // The model box takes the room the bar has to spare (up to 340), and gives way first when narrow.
+        modelBox.setPrefWidth(200);
+        modelBox.setMinWidth(120);
+        modelBox.setMaxWidth(340);
+        HBox.setHgrow(modelBox, javafx.scene.layout.Priority.ALWAYS);
         Button refresh = Ui.iconButton(Icons.REFRESH, "");
         refresh.setTooltip(Texts.tooltip(MSG, "chat.models.reload"));
         refresh.accessibleTextProperty().bind(Texts.text(MSG, "chat.models.reload"));
@@ -138,12 +142,14 @@ final class ChatView {
         Button newChat = Ui.withIcon(Texts.bind(Ui.secondary(""), MSG, "chat.new"), Icons.ADD);
         newChat.setOnAction(e -> newChat());
         projectPicker = new ProjectPicker(page, this::setProject);
+        gitBadge = new GitBadge(page);
         Node sparkle = Icons.icon(Icons.SPARKLE, 18);
         sparkle.getStyleClass().add(Styles.ICON_ACCENT);
-        HBox top = new HBox(8, projectPicker.node(), sparkle, modelBox, refresh, status, Ui.hspacer(), newChat);
+        HBox top = new HBox(8, projectPicker.node(), gitBadge.node(), sparkle, modelBox, refresh, status, Ui.hspacer(), newChat);
         HBox.setMargin(sparkle, new Insets(0, 0, 0, 8));
         newChat.setMinWidth(Region.USE_PREF_SIZE);
         status.setMinWidth(Region.USE_PREF_SIZE);
+        top.setMinWidth(0); // a narrow window cuts the bar; it never widens the page
         top.setAlignment(Pos.CENTER_LEFT);
         top.getStyleClass().add(Styles.TOPBAR);
 
@@ -225,6 +231,7 @@ final class ChatView {
         languageSubscription.unsubscribe();
         conversations.dispose();
         projectPicker.dispose();
+        gitBadge.dispose();
         if (currentRun != null) {
             currentRun.cancel();
             currentRun = null;
@@ -479,7 +486,7 @@ final class ChatView {
         int steps = workspace == null ? MAX_STEPS : MAX_PROJECT_STEPS;
         AgentMode runMode = workspace == null ? AgentMode.ASK : modeBox.getValue();
         currentRun = agent.start(new AgentRequest(new ModelRef(model.providerId(), model.modelId()), conversation,
-                steps, workspace, runMode, workspace == null ? null : instructions), new Listener(steps));
+                steps, workspace, runMode, workspace == null ? null : projectInstructions()), new Listener(steps));
     }
 
     private void setBusy(boolean busy) {
@@ -570,6 +577,7 @@ final class ChatView {
                         addChanges(changes);
                     }
                     loadInstructions(); // the run may have changed them
+                    gitBadge.refresh();
                 }
                 currentRun = null;
                 currentAssistant = null;
@@ -850,6 +858,7 @@ final class ChatView {
         projectPicker.setCurrent(folder, name);
         setShown(modeBox, folder != null);
         conversations.setWorkspace(folder);
+        gitBadge.setFolder(folder);
         newChat();
         emptyState.getChildren().setAll(buildEmptyState());
         if (folder != null) {
@@ -895,6 +904,25 @@ final class ChatView {
                 }
             });
         });
+    }
+
+    /** Any thread: the git service came or went. */
+    void gitChanged() {
+        Platform.runLater(() -> {
+            if (!disposed) {
+                gitBadge.refresh();
+            }
+        });
+    }
+
+    /** What the model is told about the project besides its folder: the repository, AGENTS.md… */
+    private String projectInstructions() {
+        String repository = GitBadge.forModel(gitBadge.status().orElse(null));
+        String files = instructions;
+        if (repository == null) {
+            return files;
+        }
+        return files == null ? repository : repository + "\n\n" + files;
     }
 
     private static StringConverter<AgentMode> modeNames() {

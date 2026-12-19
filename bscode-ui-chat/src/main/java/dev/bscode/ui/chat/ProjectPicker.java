@@ -53,7 +53,7 @@ final class ProjectPicker {
         button.getGraphic().getStyleClass().add(Styles.ICON_ACCENT);
         button.setMnemonicParsing(false);
         button.setMaxWidth(260);
-        button.setMinWidth(120);
+        button.setMinWidth(100);
         button.getStyleClass().add("bs-project-picker");
         languageSubscription = Texts.localeProperty().subscribe((before, now) -> rebuild());
         rebuild();

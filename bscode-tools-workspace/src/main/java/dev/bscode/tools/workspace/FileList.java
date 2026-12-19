@@ -63,7 +63,9 @@ final class FileList {
     private static List<Path> gitFiles(Path dir, int max) {
         Process p;
         try {
-            p = new ProcessBuilder("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+            // core.fsmonitor off: a repository from elsewhere could name a program there that git would run.
+            p = new ProcessBuilder("git", "-c", "core.fsmonitor=false", "ls-files", "--cached", "--others",
+                    "--exclude-standard", "-z")
                     .directory(dir.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).start();
         } catch (IOException e) {
             return null; // no git

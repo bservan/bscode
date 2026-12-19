@@ -12,6 +12,7 @@ import javafx.scene.layout.Region;
 public final class Icons {
 
     public static final String ADD = "add";
+    public static final String BRANCH = "branch";
     public static final String CHAT = "chat";
     public static final String CHECK = "check";
     public static final String CLOSE = "close";
@@ -35,6 +36,11 @@ public final class Icons {
 
     private static final Map<String, String> PATHS = Map.ofEntries(
             Map.entry(ADD, "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"),
+            // "source-branch" from Material Design Icons (Pictogrammers), Apache License 2.0
+            Map.entry(BRANCH, "M13 14c-3.36 0-4.46 1.35-4.82 2.24C9.25 16.7 10 17.76 10 19a3 3 0 0 1-6 0c0-1.31.83-2.42 "
+                    + "2-2.83V7.83A3 3 0 0 1 4 5a3 3 0 0 1 6 0c0 1.31-.83 2.42-2 2.83v5.29c.88-.65 2.16-1.12 4-1.12 2.67 0 "
+                    + "3.56-1.34 3.85-2.23A3 3 0 0 1 14 7a3 3 0 0 1 6 0c0 1.34-.88 2.5-2.09 2.86C17.65 11.29 16.68 14 13 14"
+                    + "zm-6 4a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm0-14a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"),
             Map.entry(CHAT, "M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"),
             Map.entry(CHECK, "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"),
             Map.entry(CLOSE, "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 "
