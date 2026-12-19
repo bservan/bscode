@@ -30,6 +30,7 @@ public final class Icons {
     public static final String SPARKLE = "sparkle";
     public static final String STOP = "stop";
     public static final String SUN = "sun";
+    public static final String TASK = "task";
     public static final String TOOL = "tool";
     public static final String USER = "user";
     public static final String WARNING = "warning";
@@ -82,6 +83,9 @@ public final class Icons {
                     + "2.12-1.42 1.42zM16.24 17.66l1.42-1.42 2.12 2.12-1.42 1.42zM16.24 6.34l2.12-2.12 1.42 1.42"
                     + "-2.12 2.12zM4.22 18.36l2.12-2.12 1.42 1.42-2.12 2.12zM12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 "
                     + "5-2.24 5-5-2.24-5-5-5z"),
+            Map.entry(TASK, "M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14"
+                    + "c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2z"
+                    + "m3-4H7v-2h10v2zm0-4H7V7h10v2z"),
             Map.entry(TOOL, "M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 "
                     + "10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"),
             Map.entry(USER, "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 "

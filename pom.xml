@@ -29,6 +29,11 @@
     <module>bscode-project-store</module>
     <module>bscode-git-api</module>
     <module>bscode-git</module>
+    <module>bscode-jira-api</module>
+    <module>bscode-jira</module>
+    <module>bscode-jira-i18n</module>
+    <module>bscode-ui-tasks</module>
+    <module>bscode-ui-tasks-i18n</module>
     <module>bscode-ui-kit</module>
     <module>bscode-ui-kit-i18n</module>
     <module>bscode-ui-markdown</module>
@@ -209,6 +214,11 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-store</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-tasks</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-tasks-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-launcher</artifactId><version>${project.version}</version></dependency>

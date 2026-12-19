@@ -95,6 +95,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   commits to push or pull (details and remotes in its tooltip), and the agent is told the same.
   bscode only reads repositories, never takes git's lock, and doesn't run programs a repository's
   configuration names (`bscode-git-api`, `bscode-git`).
+- Tasks page: the Jira issues assigned to you (or any JQL search), with their description, comments
+  and status; change an issue's status along its workflow, comment on it, or open it in the browser.
+  Works with Jira Cloud (Atlassian email + API token, or the Atlassian integration's when it signs in with
+  an API token) and Jira Data Center or Server (personal access token), over their REST APIs. Each site
+  has its own settings and Connections card; a refused sign-in says where to fix it (`bscode-jira-api`,
+  `bscode-jira`, `bscode-ui-tasks`).
 - Diff view (`bscode-ui-diff`, on the `bscode-diff` library): line numbers, added and removed lines,
   hunks, several files, in the theme's colors; the context menu copies the diff.
 - Integrations with GitHub, GitLab and Atlassian Cloud (Jira, Confluence) through their MCP servers,

@@ -50,6 +50,24 @@
 .button .bs-icon { -fx-background-color: -bs-text-muted; }
 .button:hover .bs-icon { -fx-background-color: -bs-text; }
 
+/* A menu button styled like a secondary button (Styles.SECONDARY). */
+.menu-button.bs-secondary {
+    -fx-background-color: -bs-surface;
+    -fx-background-radius: 8;
+    -fx-background-insets: 0;
+    -fx-border-color: -bs-border;
+    -fx-border-radius: 8;
+    -fx-padding: 7 10 7 14;
+    -fx-cursor: hand;
+}
+.menu-button.bs-secondary > .label { -fx-text-fill: -bs-text; -fx-padding: 0 6 0 0; }
+.menu-button.bs-secondary > .arrow-button { -fx-background-color: transparent; -fx-padding: 0; }
+.menu-button.bs-secondary > .arrow-button > .arrow { -fx-background-color: -bs-text-muted; }
+.menu-button.bs-secondary:hover,
+.menu-button.bs-secondary:showing { -fx-background-color: -bs-surface-2; }
+.menu-button.bs-secondary:focused { -fx-border-color: -bs-accent; }
+.menu-button.bs-secondary:disabled { -fx-opacity: 0.45; }
+
 .button.bs-primary,
 .button:default {
     -fx-background-color: -bs-accent;
