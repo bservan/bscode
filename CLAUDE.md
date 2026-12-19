@@ -402,5 +402,5 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    suggested by the agent (the prompt numbers every diff line; the model writes `## Line comments` /
    `### path:LINE`, `-LINE` for a removed line, and entries naming no diff line stay in the text). GitHub
    posts them in the one review; GitLab as a discussion each, placed with the MR's `diff_refs`.
-   Not yet: replies to a comment thread, suggestions (```suggestion```), merging, creating issues or PRs.
+   Replies, suggestions, merging, new issues and PRs (done 2026-12-19). Not yet: applying a suggestion from bscode.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).

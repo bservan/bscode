@@ -37,6 +37,14 @@ final class Repos {
         return number;
     }
 
+    /** @throws IllegalArgumentException when the value is blank */
+    static String require(String value, String what) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("A " + what + " is needed");
+        }
+        return value;
+    }
+
     static int perPage(int max) {
         return Math.max(1, Math.min(max, 100));
     }

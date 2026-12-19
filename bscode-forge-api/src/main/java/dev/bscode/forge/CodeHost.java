@@ -61,6 +61,42 @@ public interface CodeHost {
     void review(String repo, int number, ReviewVerdict verdict, String body, List<LineComment> lineComments)
             throws IOException, InterruptedException;
 
+    /**
+     * Answers in a thread of line comments ({@link LineComment#thread}).
+     *
+     * @throws IllegalArgumentException when the body is blank
+     */
+    void reply(String repo, int number, String thread, String body) throws IOException, InterruptedException;
+
+    /** The ways this host can merge (some may still be turned off for a repository). */
+    Set<MergeMethod> mergeMethods();
+
+    /**
+     * Merges an open pull (merge) request. A host that refuses (conflicts, checks, rules) answers with an
+     * error status and says why.
+     *
+     * @throws IllegalArgumentException when the host has no such method
+     */
+    void merge(String repo, int number, MergeMethod method) throws IOException, InterruptedException;
+
+    /**
+     * Opens a pull (merge) request.
+     *
+     * @param source the branch with the changes (it must be pushed)
+     * @param target the branch they go to
+     * @param draft  not ready for review yet
+     * @throws IllegalArgumentException when the title or a branch is blank
+     */
+    ChangeRequest createChangeRequest(String repo, String title, String body, String source, String target,
+            boolean draft) throws IOException, InterruptedException;
+
+    /**
+     * Opens an issue.
+     *
+     * @throws IllegalArgumentException when the title is blank
+     */
+    RepoIssue createIssue(String repo, String title, String body) throws IOException, InterruptedException;
+
     /** Whether a review needs a text: it does unless it approves, or comments with line comments only. */
     static boolean needsText(ReviewVerdict verdict, int lineComments) {
         return verdict == ReviewVerdict.REQUEST_CHANGES || verdict == ReviewVerdict.COMMENT && lineComments == 0;

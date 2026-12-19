@@ -86,4 +86,12 @@ final class Json {
             sb.append(sb.isEmpty() ? "" : " ").append(text.strip());
         }
     }
+
+    /** What a POST that creates something answered: the new item. */
+    static JsonNode created(JsonNode answer) throws java.io.IOException {
+        if (answer == null || !answer.isObject()) {
+            throw new java.io.IOException("The server didn't return what it created");
+        }
+        return answer;
+    }
 }

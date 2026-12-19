@@ -67,7 +67,8 @@ public final class Dialogs {
         return dialog.showAndWait().map(String::strip);
     }
 
-    private static ButtonType cancelButton() {
+    /** A Cancel button in bscode's language (JavaFX's {@code ButtonType.CANCEL} follows the OS's). */
+    public static ButtonType cancelButton() {
         return new ButtonType(MSG.get("dialog.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
     }
 

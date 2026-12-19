@@ -14,9 +14,11 @@ import java.util.Objects;
  * @param body    Markdown
  * @param author  who wrote it; null for one not posted yet
  * @param created when; null for one not posted yet
+ * @param thread  the thread it is in, for {@link CodeHost#reply} (GitHub: the first comment's id, GitLab: the
+ *                discussion's); null for one not posted yet
  */
 public record LineComment(String path, String oldPath, int oldLine, int newLine, String body, String author,
-        Instant created) {
+        Instant created, String thread) {
 
     public LineComment {
         Objects.requireNonNull(path, "path");
@@ -25,6 +27,12 @@ public record LineComment(String path, String oldPath, int oldLine, int newLine,
             throw new IllegalArgumentException("A line comment needs a line number: " + oldLine + "/" + newLine);
         }
         body = body == null ? "" : body;
+    }
+
+    /** A posted one outside any thread the host names. */
+    public LineComment(String path, String oldPath, int oldLine, int newLine, String body, String author,
+            Instant created) {
+        this(path, oldPath, oldLine, newLine, body, author, created, null);
     }
 
     /** One to post. */

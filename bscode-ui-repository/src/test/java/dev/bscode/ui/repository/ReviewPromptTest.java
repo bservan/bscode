@@ -121,6 +121,32 @@ class ReviewPromptTest {
         }
 
         @Override
+        public void reply(String repo, int number, String thread, String body) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public java.util.Set<dev.bscode.forge.MergeMethod> mergeMethods() {
+            return java.util.Set.of();
+        }
+
+        @Override
+        public void merge(String repo, int number, dev.bscode.forge.MergeMethod method) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public ChangeRequest createChangeRequest(String repo, String title, String body, String source,
+                String target, boolean draft) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public dev.bscode.forge.RepoIssue createIssue(String repo, String title, String body) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public dev.bscode.forge.IssueDetails issue(String repo, int number) {
             return null;
         }

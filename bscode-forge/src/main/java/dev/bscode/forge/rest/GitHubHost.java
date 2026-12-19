@@ -23,6 +23,7 @@ import dev.bscode.forge.Comment;
 import dev.bscode.forge.IssueDetails;
 import dev.bscode.forge.ItemState;
 import dev.bscode.forge.LineComment;
+import dev.bscode.forge.MergeMethod;
 import dev.bscode.forge.RepoIssue;
 import dev.bscode.forge.ReviewVerdict;
 import dev.bscode.forge.StateFilter;
@@ -164,8 +165,11 @@ final class GitHubHost implements CodeHost {
                     continue;
                 }
                 boolean left = "LEFT".equals(c.path("side").asText());
+                // A reply names the thread's first comment; the first one is the thread.
+                String thread = c.path("in_reply_to_id").asText(c.path("id").asText(""));
                 out.add(new LineComment(path, path, left ? line : 0, left ? 0 : line, Json.text(c.path("body")),
-                        Json.text(c.path("user").path("login")), Json.date(c.path("created_at"))));
+                        Json.text(c.path("user").path("login")), Json.date(c.path("created_at")),
+                        thread.isEmpty() ? null : thread));
             }
             if (list.size() < 100) {
                 break;
@@ -233,6 +237,49 @@ final class GitHubHost implements CodeHost {
             }
         }
         client.post(repo(repo) + "/pulls/" + Repos.number(number) + "/reviews", review);
+    }
+
+    @Override
+    public void reply(String repo, int number, String thread, String body) throws IOException, InterruptedException {
+        if (body == null || body.isBlank()) {
+            throw new IllegalArgumentException("A reply needs a text");
+        }
+        if (thread == null || !thread.matches("\\d{1,19}")) {
+            throw new IllegalArgumentException("Not a GitHub comment id: " + thread);
+        }
+        client.post(repo(repo) + "/pulls/" + Repos.number(number) + "/comments/" + thread + "/replies",
+                JsonNodeFactory.instance.objectNode().put("body", body.strip()));
+    }
+
+    @Override
+    public Set<MergeMethod> mergeMethods() {
+        return EnumSet.allOf(MergeMethod.class);
+    }
+
+    @Override
+    public void merge(String repo, int number, MergeMethod method) throws IOException, InterruptedException {
+        client.put(repo(repo) + "/pulls/" + Repos.number(number) + "/merge", JsonNodeFactory.instance.objectNode()
+                .put("merge_method", method.name().toLowerCase(Locale.ROOT)));
+    }
+
+    @Override
+    public ChangeRequest createChangeRequest(String repo, String title, String body, String source, String target,
+            boolean draft) throws IOException, InterruptedException {
+        Repos.require(title, "title");
+        Repos.require(source, "source branch");
+        Repos.require(target, "target branch");
+        ObjectNode pr = JsonNodeFactory.instance.objectNode().put("title", title.strip())
+                .put("body", body == null ? "" : body.strip()).put("head", source.strip()).put("base", target.strip())
+                .put("draft", draft);
+        return pull(Json.created(client.post(repo(repo) + "/pulls", pr)));
+    }
+
+    @Override
+    public RepoIssue createIssue(String repo, String title, String body) throws IOException, InterruptedException {
+        Repos.require(title, "title");
+        ObjectNode issue = JsonNodeFactory.instance.objectNode().put("title", title.strip())
+                .put("body", body == null ? "" : body.strip());
+        return issue(Json.created(client.post(repo(repo) + "/issues", issue)));
     }
 
     @Override

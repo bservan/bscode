@@ -1,6 +1,8 @@
 package dev.bscode.ui.repository;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -12,7 +14,9 @@ import dev.bscode.forge.ChangeRequest;
 import dev.bscode.forge.ChangeRequestDetails;
 import dev.bscode.forge.ChangedFile;
 import dev.bscode.forge.CodeHost;
+import dev.bscode.forge.ItemState;
 import dev.bscode.forge.LineComment;
+import dev.bscode.forge.MergeMethod;
 import dev.bscode.forge.ReviewVerdict;
 import dev.bscode.i18n.Messages;
 import dev.bscode.ui.diff.DiffView;
@@ -30,6 +34,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
@@ -59,6 +65,8 @@ final class ChangeRequestsTab {
     private Tab openTab;
     /** Stops the shown diff from following its review's line comments. */
     private Runnable stopWatching = () -> { };
+    /** Replies being written, by pull request and thread: they survive the diff being drawn again. */
+    private final Map<String, javafx.beans.property.StringProperty> replies = new HashMap<>();
 
     ChangeRequestsTab(RepositoryPage page, Repo repo, ObservableList<ModelChoice> models,
             javafx.beans.property.ObjectProperty<ModelChoice> model, Map<String, Review> reviews) {
@@ -70,7 +78,42 @@ final class ChangeRequestsTab {
         pane = new ListDetail<>(page, repo.host().name(),
                 state -> () -> repo.host().changeRequests(repo.ref().path(), state, MAX),
                 this::cell, ChangeRequest::number, this::show);
+        Button create = Ui.withIcon(Ui.secondary(repo.gitLab() ? MSG.get("pr.new.gitlab") : MSG.get("pr.new.github")),
+                Icons.ADD);
+        create.setOnAction(e -> startCreating(create));
+        pane.addAction(create);
         pane.reload();
+    }
+
+    /** Reads the branches, then asks for the new pull request. */
+    private void startCreating(Button create) {
+        create.setDisable(true);
+        page.run(() -> repo.host().branches(repo.ref().path(), 100), branches -> {
+            create.setDisable(false);
+            String target = branches.stream().filter(b -> b.isDefault()).map(b -> b.name()).findFirst().orElse(null);
+            String source = repo.localBranch() != null && !repo.localBranch().equals(target) ? repo.localBranch() : null;
+            askToCreate(create, branches.stream().map(b -> b.name()).toList(), source, target, null, null);
+        }, e -> {
+            create.setDisable(false);
+            askToCreate(create, List.of(), repo.localBranch(), null, null, null);
+        });
+    }
+
+    private void askToCreate(Button near, List<String> branches, String source, String target,
+            Forms.NewChangeRequest before, String error) {
+        String where = MSG.get("repo.where.nohost", repo.ref().path(), repo.host().host());
+        Forms.changeRequest(near, where, repo.gitLab(), branches, source, target, before, error).ifPresent(n -> {
+            near.setDisable(true);
+            page.run(() -> repo.host().createChangeRequest(repo.ref().path(), n.title(), n.body(), n.source(),
+                    n.target(), n.draft()), created -> {
+                        near.setDisable(false);
+                        openTab = null;
+                        pane.reloadAndSelect(created.number());
+                    }, ex -> {
+                        near.setDisable(false);
+                        askToCreate(near, branches, source, target, n, Views.problem(repo.host().name(), ex));
+                    });
+        });
     }
 
     Node root() {
@@ -179,6 +222,12 @@ final class ChangeRequestsTab {
         Label meta = Ui.wrap(Ui.caption(Views.dots(r.author(), branches, MSG.get("pr.updated", Views.date(r.updated())))));
         Button open = Views.openButton(r.webUri(), repo.gitLab() ? MSG.get("pr.open.gitlab") : MSG.get("pr.open.github"));
         HBox actions = new HBox(8, open);
+        actions.setAlignment(Pos.CENTER_LEFT);
+        if (r.state() == ItemState.OPEN && !repo.host().mergeMethods().isEmpty()) {
+            Label merging = Ui.wrap(Ui.caption(""));
+            HBox.setHgrow(merging, Priority.ALWAYS);
+            actions.getChildren().addAll(mergeButton(r, merging), merging);
+        }
 
         TabPane tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -203,6 +252,49 @@ final class ChangeRequestsTab {
         VBox body = new VBox(10, top, title, meta, actions, tabs);
         VBox.setVgrow(body, Priority.ALWAYS);
         pane.details().getChildren().setAll(body);
+    }
+
+    /** A menu of the host's ways to merge; each asks first. */
+    private Node mergeButton(ChangeRequest r, Label merging) {
+        MenuButton merge = new MenuButton(MSG.get("pr.merge"));
+        merge.getStyleClass().add(Styles.PRIMARY);
+        for (MergeMethod m : MergeMethod.values()) {
+            if (!repo.host().mergeMethods().contains(m)) {
+                continue;
+            }
+            String name = switch (m) {
+                case MERGE -> MSG.get("pr.merge.merge");
+                case SQUASH -> MSG.get("pr.merge.squash");
+                case REBASE -> MSG.get("pr.merge.rebase");
+            };
+            MenuItem item = new MenuItem(name);
+            item.setOnAction(e -> merge(merge, merging, r, m, name));
+            merge.getItems().add(item);
+        }
+        return merge;
+    }
+
+    private void merge(MenuButton button, Label merging, ChangeRequest r, MergeMethod method, String name) {
+        String what = repo.ref().path() + " " + sign() + r.number();
+        String target = r.targetBranch() == null ? "?" : r.targetBranch();
+        if (!Dialogs.confirm(button, MSG.get("pr.merge.title"),
+                MSG.get("pr.merge.confirm", what, target, repo.host().host(), name), name, false)) {
+            return;
+        }
+        button.setDisable(true);
+        merging.getStyleClass().remove(Styles.TEXT_DANGER);
+        merging.setText(MSG.get("pr.merging"));
+        page.run(() -> {
+            repo.host().merge(repo.ref().path(), r.number(), method);
+            return null;
+        }, done -> {
+            pane.reload();
+            show(r);
+        }, ex -> {
+            button.setDisable(false);
+            merging.setText(Views.problem(repo.host().name(), ex));
+            merging.getStyleClass().add(Styles.TEXT_DANGER);
+        });
     }
 
     private Node files(ChangeRequestDetails d, List<ChangedFile> files) {
@@ -231,7 +323,7 @@ final class ChangeRequestsTab {
         view.setMaxLines(MAX_DIFF_LINES);
         view.setMaxVisibleLines(10_000);
         DraftComment[] focus = new DraftComment[1];
-        view.setBelowLine((file, line) -> below(file, line, d.lineComments(), review, focus));
+        view.setBelowLine((file, line) -> below(file, line, d, review, focus));
         view.setOnLineClicked((file, line) -> {
             DraftComment c = new DraftComment(LineComments.at(file, line, ""), false);
             focus[0] = c;
@@ -262,24 +354,106 @@ final class ChangeRequestsTab {
         return box;
     }
 
-    /** Under a line: the comments posted on it, then those to post (editable). Null when there are none. */
-    private Node below(FileDiff file, DiffLine line, List<LineComment> posted, Review review, DraftComment[] focus) {
+    /**
+     * Under a line: the threads posted on it (each with a way to reply), then the comments to post
+     * (editable). Null when there are none.
+     */
+    private Node below(FileDiff file, DiffLine line, ChangeRequestDetails d, Review review, DraftComment[] focus) {
         VBox box = new VBox(8);
-        for (LineComment c : posted) {
+        // Threads in the order they started; comments the host names no thread for stand alone.
+        Map<Object, List<LineComment>> threads = new LinkedHashMap<>();
+        for (LineComment c : d.lineComments()) {
             if (LineComments.on(c, file, line)) {
-                String who = c.author() == null ? MSG.get("repo.someone") : c.author();
-                box.getChildren().add(Ui.card(Ui.caption(Views.dots(who, Views.date(c.created()))), Views.markdown(c.body())));
+                threads.computeIfAbsent(c.thread() != null ? c.thread() : new Object(), k -> new ArrayList<>()).add(c);
             }
+        }
+        for (List<LineComment> thread : threads.values()) {
+            VBox cards = new VBox(10);
+            for (LineComment c : thread) {
+                String who = c.author() == null ? MSG.get("repo.someone") : c.author();
+                cards.getChildren().addAll(Ui.caption(Views.dots(who, Views.date(c.created()))),
+                        Views.markdown(Suggestions.forDisplay(c.body(), "**" + MSG.get("pr.suggestion") + "**")));
+            }
+            String id = thread.get(0).thread();
+            if (id != null) {
+                cards.getChildren().add(replyArea(d.request().number(), id));
+            }
+            box.getChildren().add(Ui.card(cards.getChildren().toArray(Node[]::new)));
         }
         for (DraftComment c : review.comments()) {
             if (LineComments.on(c.place(), file, line)) {
-                box.getChildren().add(draftCard(c, review, focus));
+                box.getChildren().add(draftCard(c, line, review, focus));
             }
         }
         return box.getChildren().isEmpty() ? null : box;
     }
 
-    private Node draftCard(DraftComment c, Review review, DraftComment[] focus) {
+    /** "Reply", which opens a text field and a button that posts the answer in the thread. */
+    private Node replyArea(int number, String thread) {
+        VBox slot = new VBox();
+        fillReply(slot, number, thread, false);
+        return slot;
+    }
+
+    private void fillReply(VBox slot, int number, String thread, boolean focus) {
+        String key = repo.key(number) + "|" + thread;
+        javafx.beans.property.StringProperty draft = replies.get(key);
+        if (draft == null) {
+            Button reply = Ui.ghost(MSG.get("pr.reply"));
+            reply.setOnAction(e -> {
+                replies.put(key, new javafx.beans.property.SimpleStringProperty(""));
+                fillReply(slot, number, thread, true);
+            });
+            slot.getChildren().setAll(new HBox(reply));
+            return;
+        }
+        TextArea text = new TextArea();
+        text.setWrapText(true);
+        text.setPrefRowCount(3);
+        text.textProperty().bindBidirectional(draft);
+        Texts.prompt(text, MSG, "pr.reply.prompt");
+        Button send = Ui.primary(MSG.get("pr.reply.send"));
+        send.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> draft.get() == null || draft.get().isBlank(), draft));
+        Button cancel = Ui.ghost(MSG.get("pr.reply.cancel"));
+        Label status = Ui.wrap(Ui.caption(""));
+        HBox.setHgrow(status, Priority.ALWAYS);
+        HBox buttons = new HBox(8, status, send, cancel);
+        buttons.setAlignment(Pos.CENTER_RIGHT);
+        cancel.setOnAction(e -> {
+            replies.remove(key);
+            fillReply(slot, number, thread, false);
+        });
+        send.setOnAction(e -> {
+            String body = draft.get();
+            send.disableProperty().unbind();
+            send.setDisable(true);
+            text.setEditable(false);
+            status.getStyleClass().remove(Styles.TEXT_DANGER);
+            status.setText(MSG.get("pr.reply.sending"));
+            page.run(() -> {
+                repo.host().reply(repo.ref().path(), number, thread, body);
+                return null;
+            }, done -> {
+                replies.remove(key);
+                if (shown != null && shown.request().number() == number) {
+                    show(shown.request()); // the reply, as the host shows it
+                }
+            }, ex -> {
+                send.setDisable(false);
+                text.setEditable(true);
+                status.setText(Views.problem(repo.host().name(), ex));
+                status.getStyleClass().add(Styles.TEXT_DANGER);
+            });
+        });
+        slot.getChildren().setAll(text, buttons);
+        slot.setSpacing(8);
+        if (focus) {
+            Platform.runLater(text::requestFocus);
+        }
+    }
+
+    private Node draftCard(DraftComment c, DiffLine line, Review review, DraftComment[] focus) {
         TextArea text = new TextArea();
         text.setWrapText(true);
         text.setPrefRowCount(3);
@@ -289,7 +463,21 @@ final class ChangeRequestsTab {
         remove.setTooltip(new Tooltip(MSG.get("pr.line.remove")));
         remove.setOnAction(e -> review.comments().remove(c));
         Label badge = Ui.badge(c.fromAgent() ? MSG.get("pr.line.agent") : MSG.get("pr.line.pending"), Ui.Tone.ACCENT);
-        HBox head = new HBox(8, badge, Ui.caption(MSG.get("pr.line.posted.with")), Ui.hspacer(), remove);
+        HBox head = new HBox(8, badge, Ui.caption(MSG.get("pr.line.posted.with")), Ui.hspacer());
+        if (c.place().newLine() > 0) {
+            // Only a line of the new version can be replaced by a suggestion.
+            Button suggest = Ui.iconButton(Icons.EDIT, MSG.get("pr.suggest"));
+            suggest.setTooltip(new Tooltip(MSG.get("pr.suggest.tip")));
+            suggest.setOnAction(e -> {
+                String now = c.text().get();
+                String block = Suggestions.block(line.text());
+                c.text().set(now.isBlank() ? block + "\n" : now.stripTrailing() + "\n\n" + block + "\n");
+                text.requestFocus();
+                text.positionCaret(text.getText().length());
+            });
+            head.getChildren().add(suggest);
+        }
+        head.getChildren().add(remove);
         head.setAlignment(Pos.CENTER_LEFT);
         if (focus[0] == c) {
             focus[0] = null;

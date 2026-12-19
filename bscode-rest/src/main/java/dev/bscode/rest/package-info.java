@@ -5,7 +5,7 @@
  * the Connections page, kept current by every call; {@link dev.bscode.rest.CachedAuth} reads a sign-in once
  * in a while instead of on every call.
  */
-@Version("1.0.0")
+@Version("1.1.0")
 @Export
 package dev.bscode.rest;
 

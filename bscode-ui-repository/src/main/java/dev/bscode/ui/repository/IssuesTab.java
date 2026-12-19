@@ -3,10 +3,12 @@ package dev.bscode.ui.repository;
 import dev.bscode.forge.IssueDetails;
 import dev.bscode.forge.RepoIssue;
 import dev.bscode.i18n.Messages;
+import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Ui;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.layout.FlowPane;
@@ -30,7 +32,24 @@ final class IssuesTab {
         this.repo = repo;
         pane = new ListDetail<>(page, repo.host().name(), state -> () -> repo.host().issues(repo.ref().path(), state, MAX),
                 this::cell, RepoIssue::number, this::show);
+        Button create = Ui.withIcon(Ui.secondary(MSG.get("issue.new")), Icons.ADD);
+        create.setOnAction(e -> askToCreate(create, null, null));
+        pane.addAction(create);
         pane.reload();
+    }
+
+    private void askToCreate(Button near, Forms.NewIssue before, String error) {
+        String where = MSG.get("repo.where.nohost", repo.ref().path(), repo.host().host());
+        Forms.issue(near, where, before, error).ifPresent(n -> {
+            near.setDisable(true);
+            page.run(() -> repo.host().createIssue(repo.ref().path(), n.title(), n.body()), created -> {
+                near.setDisable(false);
+                pane.reloadAndSelect(created.number());
+            }, ex -> {
+                near.setDisable(false);
+                askToCreate(near, n, Views.problem(repo.host().name(), ex));
+            });
+        });
     }
 
     Node root() {

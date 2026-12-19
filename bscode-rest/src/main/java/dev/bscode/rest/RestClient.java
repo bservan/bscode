@@ -106,6 +106,14 @@ public final class RestClient {
         return call("POST", path, new String[0], body);
     }
 
+    /**
+     * @param body null for an empty request
+     * @return null for an answer without content (204)
+     */
+    public JsonNode put(String path, JsonNode body) throws IOException, InterruptedException {
+        return call("PUT", path, new String[0], body);
+    }
+
     private JsonNode call(String method, String path, String[] query, JsonNode body)
             throws IOException, InterruptedException {
         long start = System.nanoTime();
@@ -152,7 +160,8 @@ public final class RestClient {
 
     /** Errors in what was asked, not in reaching or signing in to the service. */
     public static boolean isAboutTheRequest(int status) {
-        return status == 400 || status == 404 || status == 409 || status == 422;
+        // 405/406: what GitHub and GitLab answer to a merge they refuse (not mergeable, conflicts)
+        return status == 400 || status == 404 || status == 405 || status == 406 || status == 409 || status == 422;
     }
 
     /** For a path segment: everything but unreserved characters encoded, {@code /} too. */

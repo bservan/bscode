@@ -69,12 +69,14 @@ class GitLabHostTest {
     void notesWithoutGitLabsOwnAndDiffsFallBackOnOldServers() throws Exception {
         server.answer((ex, r) -> FakeServer.plain(ex, r.path().endsWith("/diffs") ? 404 : 200, switch (r.path()) {
             case "/api/v4/projects/g/p/merge_requests/4" -> "{\"iid\":4,\"title\":\"t\",\"state\":\"opened\",\"description\":\"why\"}";
-            case "/api/v4/projects/g/p/merge_requests/4/notes" -> "[{\"system\":true,\"body\":\"added 1 commit\"},"
-                    + "{\"system\":false,\"author\":{\"name\":\"Bob\"},\"body\":\"nice\"},"
-                    + "{\"system\":false,\"type\":\"DiffNote\",\"author\":{\"name\":\"Cy\"},\"body\":\"on a line\","
+            case "/api/v4/projects/g/p/merge_requests/4/discussions" -> "[{\"id\":\"d0\",\"notes\":[{\"system\":true,\"body\":\"added 1 commit\"}]},"
+                    + "{\"id\":\"d1\",\"individual_note\":true,\"notes\":[{\"system\":false,\"author\":{\"name\":\"Bob\"},\"body\":\"nice\",\"created_at\":\"2026-12-19T09:00:00Z\"}]},"
+                    + "{\"id\":\"abc123\",\"notes\":[{\"system\":false,\"type\":\"DiffNote\",\"author\":{\"name\":\"Cy\"},\"body\":\"on a line\","
                     + "\"position\":{\"old_path\":\"a\",\"new_path\":\"a\",\"old_line\":3,\"new_line\":4}},"
-                    + "{\"system\":false,\"type\":\"DiffNote\",\"author\":{\"name\":\"Dee\"},\"body\":\"on a file\","
-                    + "\"position\":{\"old_path\":\"a\",\"new_path\":\"a\",\"old_line\":null,\"new_line\":null}}]";
+                    + "{\"system\":false,\"type\":\"DiffNote\",\"author\":{\"name\":\"Eve\"},\"body\":\"agreed\","
+                    + "\"position\":{\"old_path\":\"a\",\"new_path\":\"a\",\"old_line\":3,\"new_line\":4}}]},"
+                    + "{\"id\":\"d3\",\"notes\":[{\"system\":false,\"type\":\"DiffNote\",\"author\":{\"name\":\"Dee\"},\"body\":\"on a file\","
+                    + "\"created_at\":\"2026-12-19T10:00:00Z\",\"position\":{\"old_path\":\"a\",\"new_path\":\"a\",\"old_line\":null,\"new_line\":null}}]}]";
             case "/api/v4/projects/g/p/merge_requests/4/changes" -> "{\"changes\":[{\"old_path\":\"a\",\"new_path\":\"a\","
                     + "\"diff\":\"@@ -1 +1 @@\\n-x\\n+y\\n\"},{\"old_path\":\"n\",\"new_path\":\"n\",\"new_file\":true,\"diff\":\"@@ -0,0 +1 @@\\n+n\\n\"},"
                     + "{\"old_path\":\"d.png\",\"new_path\":\"d.png\",\"deleted_file\":true,\"diff\":\"Binary files a/d.png and /dev/null differ\\n\"}]}";
@@ -84,7 +86,9 @@ class GitLabHostTest {
         assertEquals("why", d.description());
         assertEquals(List.of("Bob", "Dee"), d.comments().stream().map(c -> c.author()).toList(),
                 "a note on no line stays in the discussion");
-        assertEquals(List.of(new LineComment("a", "a", 3, 4, "on a line", "Cy", null)), d.lineComments());
+        assertEquals(List.of(new LineComment("a", "a", 3, 4, "on a line", "Cy", null, "abc123"),
+                new LineComment("a", "a", 3, 4, "agreed", "Eve", null, "abc123")), d.lineComments(),
+                "a reply is in its discussion's thread");
         List<ChangedFile> files = host.changes("g/p", 4);
         assertEquals(3, files.size());
         assertNull(files.get(1).oldPath());
@@ -122,6 +126,40 @@ class GitLabHostTest {
         assertEquals("/api/v4/projects/g/p/merge_requests/4/approve", posts.get(1).path());
         assertThrows(IllegalArgumentException.class, () -> host.review("g/p", 4, ReviewVerdict.REQUEST_CHANGES, "x", List.of()));
         assertFalse(host.verdicts().contains(ReviewVerdict.REQUEST_CHANGES));
+    }
+
+    @Test
+    void replyMergeAndCreate() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, 201, r.path().endsWith("/issues")
+                ? "{\"iid\":12,\"title\":\"Bug\",\"state\":\"opened\"}"
+                : "{\"iid\":5,\"title\":\"Draft: Speed\",\"state\":\"opened\",\"draft\":true}"));
+        host.reply("g/p", 4, "abc123", " thanks ");
+        assertEquals("/api/v4/projects/g/p/merge_requests/4/discussions/abc123/notes", server.last().path());
+        assertEquals(json.readTree("{\"body\":\"thanks\"}"), json.readTree(server.last().body()));
+        assertThrows(IllegalArgumentException.class, () -> host.reply("g/p", 4, "../x", "hi"), "checked before sending");
+        assertThrows(IllegalArgumentException.class, () -> host.reply("g/p", 4, "abc123", " "));
+
+        host.merge("g/p", 4, dev.bscode.forge.MergeMethod.SQUASH);
+        assertEquals("PUT", server.last().method());
+        assertEquals("/api/v4/projects/g/p/merge_requests/4/merge", server.last().path());
+        assertEquals(json.readTree("{\"squash\":true}"), json.readTree(server.last().body()));
+        assertThrows(IllegalArgumentException.class, () -> host.merge("g/p", 4, dev.bscode.forge.MergeMethod.REBASE));
+
+        ChangeRequest mr = host.createChangeRequest("g/p", "Speed", "why", "speed", "main", true);
+        assertEquals(5, mr.number());
+        assertEquals(json.readTree("{\"title\":\"Draft: Speed\",\"description\":\"why\",\"source_branch\":\"speed\","
+                + "\"target_branch\":\"main\"}"), json.readTree(server.last().body()), "a draft is marked in the title");
+        var issue = host.createIssue("g/p", "Bug", "steps");
+        assertEquals(12, issue.number());
+        assertEquals("/api/v4/projects/g/p/issues", server.last().path());
+        assertEquals(json.readTree("{\"title\":\"Bug\",\"description\":\"steps\"}"), json.readTree(server.last().body()));
+        assertThrows(IllegalArgumentException.class, () -> host.createIssue("g/p", " ", "x"));
+    }
+
+    @Test
+    void aRefusedMergeDoesNotMarkTheConnectionFailed() {
+        assertTrue(RestClient.isAboutTheRequest(405));
+        assertTrue(RestClient.isAboutTheRequest(406));
     }
 
     @Test

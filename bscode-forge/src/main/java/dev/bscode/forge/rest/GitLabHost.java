@@ -20,6 +20,7 @@ import dev.bscode.forge.Comment;
 import dev.bscode.forge.IssueDetails;
 import dev.bscode.forge.ItemState;
 import dev.bscode.forge.LineComment;
+import dev.bscode.forge.MergeMethod;
 import dev.bscode.forge.RepoIssue;
 import dev.bscode.forge.ReviewVerdict;
 import dev.bscode.forge.StateFilter;
@@ -124,9 +125,34 @@ final class GitLabHost implements CodeHost {
         }
         List<Comment> comments = new ArrayList<>();
         List<LineComment> lineComments = new ArrayList<>();
-        notes(path, comments, lineComments);
+        discussions(path, comments, lineComments);
         return new ChangeRequestDetails(merge(m), Json.text(m.path("description")), Json.date(m.path("created_at")),
                 comments, lineComments);
+    }
+
+    /**
+     * A merge request's discussions: their notes, as {@link #notes} reads them, with the discussion each
+     * line comment is in (for replies; the notes API doesn't say).
+     */
+    private void discussions(String path, List<Comment> comments, List<LineComment> lineComments)
+            throws IOException, InterruptedException {
+        for (int page = 1; page <= MAX_DIFF_PAGES; page++) {
+            JsonNode list = client.get(path + "/discussions", "per_page", "100", "page", String.valueOf(page));
+            if (list == null || list.isEmpty()) {
+                break;
+            }
+            for (JsonNode d : list) {
+                String thread = Json.text(d.path("id"));
+                for (JsonNode n : d.path("notes")) {
+                    note(n, thread, comments, lineComments);
+                }
+            }
+            if (list.size() < 100) {
+                break;
+            }
+        }
+        comments.sort(Comparator.comparing(Comment::created, Comparator.nullsFirst(Comparator.naturalOrder())));
+        lineComments.sort(Comparator.comparing(LineComment::created, Comparator.nullsFirst(Comparator.naturalOrder())));
     }
 
     /**
@@ -140,21 +166,26 @@ final class GitLabHost implements CodeHost {
             return;
         }
         for (JsonNode n : list) {
-            if (n.path("system").asBoolean()) {
-                continue;
-            }
-            String author = Json.text(n.path("author").path("name"));
-            LineComment onLine = "DiffNote".equals(n.path("type").asText()) ? onLine(n.path("position"), n, author) : null;
-            if (onLine != null) {
-                lineComments.add(onLine);
-            } else {
-                comments.add(new Comment(author, Json.date(n.path("created_at")), Json.text(n.path("body"))));
-            }
+            note(n, null, comments, lineComments);
+        }
+    }
+
+    private static void note(JsonNode n, String thread, List<Comment> comments, List<LineComment> lineComments) {
+        if (n.path("system").asBoolean()) {
+            return;
+        }
+        String author = Json.text(n.path("author").path("name"));
+        LineComment onLine = "DiffNote".equals(n.path("type").asText()) ? onLine(n.path("position"), n, author, thread)
+                : null;
+        if (onLine != null) {
+            lineComments.add(onLine);
+        } else {
+            comments.add(new Comment(author, Json.date(n.path("created_at")), Json.text(n.path("body"))));
         }
     }
 
     /** A DiffNote's line; null when its position names no line (then it is shown in the discussion). */
-    private static LineComment onLine(JsonNode position, JsonNode note, String author) {
+    private static LineComment onLine(JsonNode position, JsonNode note, String author, String thread) {
         int oldLine = position.path("old_line").asInt(0);
         int newLine = position.path("new_line").asInt(0);
         String newPath = Json.text(position.path("new_path"));
@@ -164,7 +195,7 @@ final class GitLabHost implements CodeHost {
             return null;
         }
         return new LineComment(path, oldPath, Math.max(oldLine, 0), Math.max(newLine, 0), Json.text(note.path("body")),
-                author, Json.date(note.path("created_at")));
+                author, Json.date(note.path("created_at")), thread);
     }
 
     @Override
@@ -246,6 +277,57 @@ final class GitLabHost implements CodeHost {
         if (verdict == ReviewVerdict.APPROVE) {
             client.post(path + "/approve", null);
         }
+    }
+
+    @Override
+    public void reply(String repo, int number, String thread, String body) throws IOException, InterruptedException {
+        if (body == null || body.isBlank()) {
+            throw new IllegalArgumentException("A reply needs a text");
+        }
+        if (thread == null || !thread.matches("[0-9a-f]{1,64}")) {
+            throw new IllegalArgumentException("Not a GitLab discussion id: " + thread);
+        }
+        client.post(project(repo) + "/merge_requests/" + Repos.number(number) + "/discussions/" + thread + "/notes",
+                JsonNodeFactory.instance.objectNode().put("body", body.strip()));
+    }
+
+    /** Rebasing is a separate step on GitLab (and the merge then is a fast-forward or a merge commit). */
+    @Override
+    public Set<MergeMethod> mergeMethods() {
+        return EnumSet.of(MergeMethod.MERGE, MergeMethod.SQUASH);
+    }
+
+    @Override
+    public void merge(String repo, int number, MergeMethod method) throws IOException, InterruptedException {
+        if (!mergeMethods().contains(method)) {
+            throw new IllegalArgumentException("GitLab can't merge with " + method);
+        }
+        client.put(project(repo) + "/merge_requests/" + Repos.number(number) + "/merge",
+                JsonNodeFactory.instance.objectNode().put("squash", method == MergeMethod.SQUASH));
+    }
+
+    @Override
+    public ChangeRequest createChangeRequest(String repo, String title, String body, String source, String target,
+            boolean draft) throws IOException, InterruptedException {
+        Repos.require(title, "title");
+        Repos.require(source, "source branch");
+        Repos.require(target, "target branch");
+        String t = title.strip();
+        if (draft && !t.regionMatches(true, 0, "Draft:", 0, 6)) {
+            t = "Draft: " + t; // how GitLab marks a draft
+        }
+        ObjectNode mr = JsonNodeFactory.instance.objectNode().put("title", t)
+                .put("description", body == null ? "" : body.strip()).put("source_branch", source.strip())
+                .put("target_branch", target.strip());
+        return merge(Json.created(client.post(project(repo) + "/merge_requests", mr)));
+    }
+
+    @Override
+    public RepoIssue createIssue(String repo, String title, String body) throws IOException, InterruptedException {
+        Repos.require(title, "title");
+        ObjectNode issue = JsonNodeFactory.instance.objectNode().put("title", title.strip())
+                .put("description", body == null ? "" : body.strip());
+        return issue(Json.created(client.post(project(repo) + "/issues", issue)));
     }
 
     @Override

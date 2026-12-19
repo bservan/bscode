@@ -45,7 +45,10 @@ final class ListDetail<T> {
     private final ListView<T> list = new ListView<>();
     private final VBox details = new VBox(12);
     private final VBox root;
+    private final HBox bar;
     private long generation;
+    /** The item to choose once the list is loaded again (one just created); null: keep the choice. */
+    private Object wanted;
     private boolean refilling;
 
     /**
@@ -79,7 +82,7 @@ final class ListDetail<T> {
             }
         });
         filter.setOnAction(e -> reload());
-        HBox bar = new HBox(8, filter, status);
+        bar = new HBox(8, filter, status);
         bar.setAlignment(Pos.CENTER_LEFT);
 
         list.setCellFactory(v -> new ListCell<>() {
@@ -122,6 +125,21 @@ final class ListDetail<T> {
         return root;
     }
 
+    /** A button at the end of the bar above the list (e.g. "New issue"). */
+    void addAction(Node action) {
+        bar.getChildren().addAll(Ui.hspacer(), action);
+    }
+
+    /** Loads the list again and chooses the item with this key (just created): the open ones are shown. */
+    void reloadAndSelect(Object key) {
+        wanted = key;
+        if (filter.getValue() == StateFilter.CLOSED) {
+            filter.setValue(StateFilter.OPEN); // runs reload()
+        } else {
+            reload();
+        }
+    }
+
     /** Where {@code onSelect} puts an item's details. */
     VBox details() {
         return details;
@@ -135,7 +153,8 @@ final class ListDetail<T> {
     void reload() {
         long g = ++generation;
         T chosen = list.getSelectionModel().getSelectedItem();
-        Object chosenKey = chosen == null ? null : key.apply(chosen);
+        Object chosenKey = wanted != null ? wanted : chosen == null ? null : key.apply(chosen);
+        wanted = null;
         status.setText(MSG.get("repo.loading"));
         status.getStyleClass().remove(Styles.TEXT_DANGER);
         page.run(loader.apply(filter.getValue()), items -> {
@@ -146,7 +165,10 @@ final class ListDetail<T> {
             try {
                 list.getItems().setAll(items);
                 items.stream().filter(i -> Objects.equals(key.apply(i), chosenKey)).findFirst()
-                        .ifPresent(i -> list.getSelectionModel().select(i));
+                        .ifPresent(i -> {
+                            list.getSelectionModel().select(i);
+                            list.scrollTo(i);
+                        });
             } finally {
                 refilling = false;
             }

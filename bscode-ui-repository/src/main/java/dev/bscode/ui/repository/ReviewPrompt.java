@@ -24,7 +24,9 @@ final class ReviewPrompt {
             Answer in Markdown: one or two sentences on what the change does and whether it is ready, then the \
             findings, most important first, each with the file and line, what is wrong, why it matters and a \
             fix. Skip style nitpicks and praise. If you find nothing that needs changing, say so in one line.
-            In the diff, each line starts with its number in the old and in the new version of the file, then             its +, - or space. A finding about one line can also be posted on that line: after the review, add             the heading `## Line comments` and, for each such comment, a heading `### path/to/file:LINE` (LINE             is the line's number in the new version; for a removed line write - and its old number, e.g.             `### src/A.java:-12`) followed by the comment. Only lines shown in the diff can get one. A finding             given as a line comment needs no more than a mention in the review above.""";
+            In the diff, each line starts with its number in the old and in the new version of the file, then             its +, - or space. A finding about one line can also be posted on that line: after the review, add             the heading `## Line comments` and, for each such comment, a heading `### path/to/file:LINE` (LINE             is the line's number in the new version; for a removed line write - and its old number, e.g.             `### src/A.java:-12`) followed by the comment. Only lines shown in the diff can get one. A finding             given as a line comment needs no more than a mention in the review above. To propose the new text of
+            one added or unchanged line, end its comment with a block opened by ```suggestion that holds the
+            whole new line, then ``` (the author can apply it with one click).""";
 
     private ReviewPrompt() {
     }

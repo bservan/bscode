@@ -96,17 +96,21 @@ class GitHubHostTest {
     void lineCommentsOnBothSidesAndNotTheOutdatedOnes() throws Exception {
         server.answer((ex, r) -> FakeServer.plain(ex, 200, switch (r.path()) {
             case "/repos/o/r/pulls/7" -> "{\"number\":7,\"title\":\"t\",\"state\":\"open\"}";
-            case "/repos/o/r/pulls/7/comments" -> "[{\"path\":\"a.java\",\"line\":12,\"side\":\"RIGHT\",\"body\":\"here\","
+            case "/repos/o/r/pulls/7/comments" -> "[{\"id\":21,\"path\":\"a.java\",\"line\":12,\"side\":\"RIGHT\",\"body\":\"here\","
                     + "\"user\":{\"login\":\"cy\"},\"created_at\":\"2026-12-02T00:00:00Z\"},"
+                    + "{\"id\":22,\"in_reply_to_id\":21,\"path\":\"a.java\",\"line\":12,\"side\":\"RIGHT\",\"body\":\"yes\","
+                    + "\"user\":{\"login\":\"dee\"},\"created_at\":\"2026-12-03T00:00:00Z\"},"
                     + "{\"path\":\"a.java\",\"line\":null,\"original_line\":3,\"side\":\"RIGHT\",\"body\":\"outdated\"},"
                     + "{\"path\":\"b.java\",\"line\":5,\"side\":\"LEFT\",\"body\":\"removed?\",\"user\":{\"login\":\"bob\"},"
                     + "\"created_at\":\"2026-12-01T00:00:00Z\"}]";
             default -> "[]";
         }));
         List<LineComment> lines = host.changeRequest("o/r", 7).lineComments();
-        assertEquals(2, lines.size());
+        assertEquals(3, lines.size());
         assertEquals(new LineComment("b.java", "b.java", 5, 0, "removed?", "bob", java.time.Instant.parse("2026-12-01T00:00:00Z")),
-                lines.get(0), "oldest first, on the old side");
+                lines.get(0), "oldest first, on the old side; no id, no thread");
+        assertEquals("21", lines.get(1).thread());
+        assertEquals("21", lines.get(2).thread(), "a reply is in its first comment's thread");
         assertEquals(12, lines.get(1).newLine());
         assertEquals(0, lines.get(1).oldLine());
     }
@@ -196,6 +200,39 @@ class GitHubHostTest {
         assertEquals(1, issues.size());
         assertEquals(List.of("bug"), issues.get(0).labels());
         assertEquals(List.of("bob"), issues.get(0).assignees());
+    }
+
+    @Test
+    void replyMergeAndCreate() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, r.method().equals("PUT") ? 200 : 201, r.path().endsWith("/issues")
+                ? "{\"number\":31,\"title\":\"Bug\",\"state\":\"open\"}"
+                : "{\"number\":32,\"title\":\"Speed\",\"state\":\"open\",\"draft\":true,\"merged\":true}"));
+        host.reply("o/r", 7, "21", "thanks");
+        assertEquals("/repos/o/r/pulls/7/comments/21/replies", server.last().path());
+        assertEquals(json.readTree("{\"body\":\"thanks\"}"), json.readTree(server.last().body()));
+        assertThrows(IllegalArgumentException.class, () -> host.reply("o/r", 7, "21/../x", "hi"), "checked before sending");
+
+        host.merge("o/r", 7, dev.bscode.forge.MergeMethod.REBASE);
+        assertEquals("PUT", server.last().method());
+        assertEquals("/repos/o/r/pulls/7/merge", server.last().path());
+        assertEquals(json.readTree("{\"merge_method\":\"rebase\"}"), json.readTree(server.last().body()));
+
+        var pr = host.createChangeRequest("o/r", "Speed", "why", "speed", "main", true);
+        assertEquals(32, pr.number());
+        assertEquals(json.readTree("{\"title\":\"Speed\",\"body\":\"why\",\"head\":\"speed\",\"base\":\"main\",\"draft\":true}"),
+                json.readTree(server.last().body()));
+        assertThrows(IllegalArgumentException.class, () -> host.createChangeRequest("o/r", "t", "", "", "main", false));
+        assertEquals(31, host.createIssue("o/r", "Bug", null).number());
+        assertEquals("/repos/o/r/issues", server.last().path());
+        assertEquals(json.readTree("{\"title\":\"Bug\",\"body\":\"\"}"), json.readTree(server.last().body()));
+    }
+
+    @Test
+    void aMergeGitHubRefusesSaysWhy() {
+        server.answer((ex, r) -> FakeServer.plain(ex, 405, "{\"message\":\"Pull Request is not mergeable\"}"));
+        var e = assertThrows(dev.bscode.net.http.HttpStatusException.class,
+                () -> host.merge("o/r", 7, dev.bscode.forge.MergeMethod.MERGE));
+        assertTrue(e.getMessage().contains("not mergeable"), e.getMessage());
     }
 
     @Test
