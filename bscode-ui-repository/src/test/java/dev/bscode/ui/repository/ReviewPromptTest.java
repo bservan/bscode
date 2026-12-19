@@ -30,7 +30,18 @@ class ReviewPromptTest {
                 new ChangedFile(null, "n.txt", "@@ -0,0 +1 @@\n+n\n", false)), 10_000);
         assertTrue(p.startsWith("Review pull request #7 in o/r on github.com: \"Fix proxy\" (fix into main)."), p);
         assertTrue(p.contains("Closes #3."));
-        assertTrue(p.contains("```diff\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-x\n+y\n--- /dev/null\n+++ b/n.txt\n@@ -0,0 +1 @@\n+n\n```"), p);
+        assertTrue(p.contains("""
+                ```diff
+                --- a/a.txt
+                +++ b/a.txt
+                @@ -1,1 +1,1 @@
+                    1       -x
+                          1 +y
+                --- /dev/null
+                +++ b/n.txt
+                @@ -0,0 +1,1 @@
+                          1 +n
+                ```"""), p);
         assertFalse(p.contains("too long"));
     }
 
@@ -39,7 +50,7 @@ class ReviewPromptTest {
         String big = "@@ -1 +1 @@\n-" + "x".repeat(400) + "\n+y\n";
         String p = ReviewPrompt.build(REPO, PR, List.of(new ChangedFile("a", "a", big, false),
                 new ChangedFile("b", "b", big, false), new ChangedFile("c", "c", "@@ -1 +1 @@\n-1\n+2\n", false),
-                new ChangedFile("logo.png", "logo.png", "", true)), 500);
+                new ChangedFile("logo.png", "logo.png", "", true)), 600);
         assertTrue(p.contains("+++ b/a"));
         assertFalse(p.contains("+++ b/b"));
         assertTrue(p.contains("+++ b/c"), "a later file that fits is still sent");
@@ -95,7 +106,8 @@ class ReviewPromptTest {
         }
 
         @Override
-        public void review(String repo, int number, dev.bscode.forge.ReviewVerdict verdict, String body) {
+        public void review(String repo, int number, dev.bscode.forge.ReviewVerdict verdict, String body,
+                List<dev.bscode.forge.LineComment> lineComments) {
         }
 
         @Override

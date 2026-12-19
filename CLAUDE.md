@@ -322,8 +322,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     `bscode-forge`: a `FakeServer` playing GitHub (and Enterprise's `/api/v3`) and GitLab: lists, details
     with reviews/notes merged by date, paged files, GitLab's `/diffs` falling back to `/changes`, reviews
     posted (GitLab: note, then approve), repository paths checked before sending, tokens borrowed from
-    an integration only for the same host. `bscode-ui-repository`: the review prompt (cut by whole
-    files, the rest named), which host serves a remote.
+    an integration only for the same host, line comments read (outdated ones dropped, GitLab DiffNotes
+    out of the discussion) and posted (GitHub sides, GitLab positions with both numbers on unchanged
+    lines). `bscode-ui-repository`: the review prompt (numbered diff, cut by whole files, the rest named),
+    which host serves a remote, the agent's line comments taken out of its review (code blocks, lines
+    not in the diff), which diff line a comment belongs on. `bscode-ui-diff`: line rows carry their line.
   - `bscode-ui-markdown`: inline styles, links and pictures, block structure (the screenshot's answer,
     code, tables, task lists), block keys while text streams in, copied text (list markers, table
     tabs), word boundaries. The JavaFX rendering itself is checked by hand.
@@ -393,5 +396,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    integration), `bscode-ui-repository`: the project's pull/merge requests with conversation, a diff view
    and a review the agent drafts in Plan mode and the user edits and posts (comment, approve, request
    changes); branches; issues. The chat's git badge opens it). Tested against fakes only.
-   Not yet: inline (per-line) review comments, merging, creating issues or pull requests.
+   Line comments (done 2026-12-19): shown under their lines in the diff, added by clicking a line, and
+   suggested by the agent (the prompt numbers every diff line; the model writes `## Line comments` /
+   `### path:LINE`, `-LINE` for a removed line, and entries naming no diff line stay in the text). GitHub
+   posts them in the one review; GitLab as a discussion each, placed with the MR's `diff_refs`.
+   Not yet: replies to a comment thread, suggestions (```suggestion```), merging, creating issues or PRs.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).

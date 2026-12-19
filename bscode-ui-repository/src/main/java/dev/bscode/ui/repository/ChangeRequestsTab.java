@@ -5,11 +5,14 @@ import java.util.List;
 import java.util.Map;
 
 import dev.bscode.api.agent.AgentService;
+import dev.bscode.diff.DiffLine;
 import dev.bscode.diff.FileDiff;
 import dev.bscode.diff.UnifiedDiff;
 import dev.bscode.forge.ChangeRequest;
 import dev.bscode.forge.ChangeRequestDetails;
 import dev.bscode.forge.ChangedFile;
+import dev.bscode.forge.CodeHost;
+import dev.bscode.forge.LineComment;
 import dev.bscode.forge.ReviewVerdict;
 import dev.bscode.i18n.Messages;
 import dev.bscode.ui.diff.DiffView;
@@ -18,6 +21,8 @@ import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
 import dev.bscode.ui.kit.Texts;
 import dev.bscode.ui.kit.Ui;
+import javafx.application.Platform;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -28,6 +33,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -51,6 +57,8 @@ final class ChangeRequestsTab {
     private ChangeRequestDetails shown;
     private List<ChangedFile> shownFiles;
     private Tab openTab;
+    /** Stops the shown diff from following its review's line comments. */
+    private Runnable stopWatching = () -> { };
 
     ChangeRequestsTab(RepositoryPage page, Repo repo, ObservableList<ModelChoice> models,
             javafx.beans.property.ObjectProperty<ModelChoice> model, Map<String, Review> reviews) {
@@ -83,6 +91,11 @@ final class ChangeRequestsTab {
     void dispose() {
         pane.dispose();
         detailGeneration++;
+        stopWatching.run();
+    }
+
+    private Review review(int number) {
+        return reviews.computeIfAbsent(repo.key(number), k -> new Review());
     }
 
     private String sign() {
@@ -154,6 +167,8 @@ final class ChangeRequestsTab {
 
     private void render(ChangeRequestDetails d, List<ChangedFile> files) {
         shown = d;
+        stopWatching.run();
+        stopWatching = () -> { };
         ChangeRequest r = d.request();
         Label number = Ui.mono(sign() + r.number());
         HBox top = new HBox(8, number, Views.state(r.state(), r.draft()));
@@ -171,7 +186,7 @@ final class ChangeRequestsTab {
         talk.setPadding(new Insets(12, 0, 0, 0));
         Tab conversation = new Tab(MSG.get("pr.tab.conversation", d.comments().size()), talk);
         Tab changes = new Tab(files == null ? MSG.get("pr.tab.files.loading") : MSG.get("pr.tab.files", files.size()),
-                files(files));
+                files(d, files));
         Tab review = new Tab(MSG.get("pr.tab.review"), reviewPane(d, files));
         tabs.getTabs().setAll(conversation, changes, review);
         String keep = openTab == null ? null : (String) openTab.getUserData();
@@ -190,7 +205,7 @@ final class ChangeRequestsTab {
         pane.details().getChildren().setAll(body);
     }
 
-    private Node files(List<ChangedFile> files) {
+    private Node files(ChangeRequestDetails d, List<ChangedFile> files) {
         if (files == null) {
             return pad(Ui.caption(MSG.get("repo.loading")));
         }
@@ -211,18 +226,76 @@ final class ChangeRequestsTab {
             }
             diffs.add(diff);
         }
+        Review review = review(d.request().number());
         DiffView view = new DiffView();
         view.setMaxLines(MAX_DIFF_LINES);
         view.setMaxVisibleLines(10_000);
+        DraftComment[] focus = new DraftComment[1];
+        view.setBelowLine((file, line) -> below(file, line, d.lineComments(), review, focus));
+        view.setOnLineClicked((file, line) -> {
+            DraftComment c = new DraftComment(LineComments.at(file, line, ""), false);
+            focus[0] = c;
+            review.comments().add(c);
+        });
         view.setDiffs(diffs);
+        // Added or removed comments are drawn again; typing in one is not.
+        ListChangeListener<DraftComment> redraw = change -> {
+            while (change.next()) {
+                if (change.wasAdded() || change.wasRemoved()) {
+                    view.refresh();
+                    return;
+                }
+            }
+        };
+        review.comments().addListener(redraw);
+        stopWatching = () -> review.comments().removeListener(redraw);
         VBox.setVgrow(view, Priority.ALWAYS);
-        VBox box = new VBox(8, Ui.caption(MSG.get("pr.files.summary", files.size(), added, removed)));
+        Label summary = Ui.caption(MSG.get("pr.files.summary", files.size(), added, removed));
+        Label hint = Ui.caption(MSG.get("pr.files.hint"));
+        HBox top = new HBox(12, summary, Ui.hspacer(), hint);
+        VBox box = new VBox(8, top);
         if (!without.isEmpty()) {
             box.getChildren().add(Ui.wrap(Ui.caption(MSG.get("pr.files.without", String.join(", ", without)))));
         }
         box.getChildren().add(view);
         box.setPadding(new Insets(8, 0, 0, 0));
         return box;
+    }
+
+    /** Under a line: the comments posted on it, then those to post (editable). Null when there are none. */
+    private Node below(FileDiff file, DiffLine line, List<LineComment> posted, Review review, DraftComment[] focus) {
+        VBox box = new VBox(8);
+        for (LineComment c : posted) {
+            if (LineComments.on(c, file, line)) {
+                String who = c.author() == null ? MSG.get("repo.someone") : c.author();
+                box.getChildren().add(Ui.card(Ui.caption(Views.dots(who, Views.date(c.created()))), Views.markdown(c.body())));
+            }
+        }
+        for (DraftComment c : review.comments()) {
+            if (LineComments.on(c.place(), file, line)) {
+                box.getChildren().add(draftCard(c, review, focus));
+            }
+        }
+        return box.getChildren().isEmpty() ? null : box;
+    }
+
+    private Node draftCard(DraftComment c, Review review, DraftComment[] focus) {
+        TextArea text = new TextArea();
+        text.setWrapText(true);
+        text.setPrefRowCount(3);
+        text.textProperty().bindBidirectional(c.text());
+        Texts.prompt(text, MSG, "pr.line.prompt");
+        Button remove = Ui.iconButton(Icons.DELETE, MSG.get("pr.line.remove"));
+        remove.setTooltip(new Tooltip(MSG.get("pr.line.remove")));
+        remove.setOnAction(e -> review.comments().remove(c));
+        Label badge = Ui.badge(c.fromAgent() ? MSG.get("pr.line.agent") : MSG.get("pr.line.pending"), Ui.Tone.ACCENT);
+        HBox head = new HBox(8, badge, Ui.caption(MSG.get("pr.line.posted.with")), Ui.hspacer(), remove);
+        head.setAlignment(Pos.CENTER_LEFT);
+        if (focus[0] == c) {
+            focus[0] = null;
+            Platform.runLater(text::requestFocus);
+        }
+        return Ui.card(head, text);
     }
 
     private static Node pad(Node n) {
@@ -233,7 +306,7 @@ final class ChangeRequestsTab {
 
     private Node reviewPane(ChangeRequestDetails d, List<ChangedFile> files) {
         int number = d.request().number();
-        Review review = reviews.computeIfAbsent(repo.key(number), k -> new Review());
+        Review review = review(number);
 
         ComboBox<ModelChoice> modelBox = new ComboBox<>(models);
         modelBox.valueProperty().bindBidirectional(model);
@@ -252,7 +325,7 @@ final class ChangeRequestsTab {
                 return;
             }
             review.start(agent, modelBox.getValue(), repo, ReviewPrompt.build(repo.ref(), d, files,
-                    ReviewPrompt.MAX_DIFF_CHARS));
+                    ReviewPrompt.MAX_DIFF_CHARS), files);
         });
         stop.setOnAction(e -> review.cancel());
         Label status = Ui.wrap(Ui.caption(""));
@@ -262,11 +335,11 @@ final class ChangeRequestsTab {
 
         TextArea text = new TextArea();
         text.setWrapText(true);
-        text.setPrefRowCount(14);
+        text.setPrefRowCount(10);
         Texts.prompt(text, MSG, "review.prompt");
         text.textProperty().bindBidirectional(review.draft());
         text.editableProperty().bind(review.running().not());
-        VBox.setVgrow(text, Priority.ALWAYS);
+        // Not growing: the tabs are as tall as the tallest one (the diff), which would push Post far down.
 
         ComboBox<ReviewVerdict> verdict = new ComboBox<>();
         for (ReviewVerdict v : ReviewVerdict.values()) {
@@ -292,36 +365,44 @@ final class ChangeRequestsTab {
         });
         Button post = Ui.primary(MSG.get("review.post"));
         post.disableProperty().bind(review.running().or(javafx.beans.binding.Bindings.createBooleanBinding(
-                () -> review.draft().get().isBlank() && verdict.getValue() != ReviewVerdict.APPROVE,
-                review.draft(), verdict.valueProperty())));
+                () -> review.draft().get().isBlank() && verdict.getValue() != null
+                        && CodeHost.needsText(verdict.getValue(), review.toPost().size()),
+                review.draft(), verdict.valueProperty(), review.comments())));
         Label posted = Ui.wrap(Ui.caption(""));
         post.setOnAction(e -> post(post, posted, review, number, verdict.getValue()));
+        Label lines = Ui.wrap(Ui.caption(""));
+        lines.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(() -> {
+            int n = review.toPost().size();
+            return n == 0 ? MSG.get("review.lines.none") : MSG.get("review.lines", n);
+        }, review.comments()));
         HBox postRow = new HBox(8, posted, Ui.hspacer(), verdict, post);
         postRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(posted, Priority.ALWAYS);
 
         Label hint = Ui.wrap(Ui.caption(agent == null ? MSG.get("review.no.agent") : MSG.get("review.hint")));
-        VBox box = new VBox(10, hint, agentRow, status, text, postRow);
+        VBox box = new VBox(10, hint, agentRow, status, text, lines, postRow);
         box.setPadding(new Insets(10, 0, 0, 0));
         return box;
     }
 
     private void post(Button post, Label posted, Review review, int number, ReviewVerdict verdict) {
         String where = repo.ref().path() + " " + sign() + number;
-        if (!Dialogs.confirm(post, MSG.get("review.post.title"), MSG.get("review.post.confirm", where, repo.host().host()),
+        if (!Dialogs.confirm(post, MSG.get("review.post.title"),
+                MSG.get("review.post.confirm", where, repo.host().host(), review.toPost().size()),
                 MSG.get("review.post"), false)) {
             return;
         }
         String body = review.draft().get();
+        List<LineComment> lineComments = review.toPost();
         post.disableProperty().unbind();
         post.setDisable(true);
         posted.getStyleClass().remove(Styles.TEXT_DANGER);
         posted.setText(MSG.get("review.posting"));
         page.run(() -> {
-            repo.host().review(repo.ref().path(), number, verdict, body);
+            repo.host().review(repo.ref().path(), number, verdict, body, lineComments);
             return null;
         }, done -> {
-            review.draft().set("");
+            review.posted();
             review.status().set(MSG.get("review.posted"));
             openTab = null;
             pane.reload();

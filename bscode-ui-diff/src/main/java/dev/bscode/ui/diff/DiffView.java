@@ -1,13 +1,17 @@
 package dev.bscode.ui.diff;
 
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 
+import dev.bscode.diff.DiffLine;
 import dev.bscode.diff.FileDiff;
 import dev.bscode.diff.UnifiedDiff;
 import dev.bscode.i18n.Messages;
 import dev.bscode.ui.diff.internal.DiffRows;
 import dev.bscode.ui.diff.internal.DiffRows.Row;
 import dev.bscode.ui.kit.Styles;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -16,6 +20,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -26,6 +31,8 @@ import javafx.scene.layout.VBox;
  * and the lines, added ones and removed ones in the theme's colors. Long lines scroll sideways; the
  * view is as tall as its lines up to {@link #setMaxVisibleLines}, then scrolls. Very long diffs show
  * their first {@link #setMaxLines} lines. The context menu copies the diff in unified format.
+ * Lines can be made clickable ({@link #setOnLineClicked}) and get something shown under them
+ * ({@link #setBelowLine}), e.g. comments.
  * Texts are in the language of the moment the diff was set. FX thread only.
  */
 public class DiffView extends ScrollPane {
@@ -39,6 +46,8 @@ public class DiffView extends ScrollPane {
     private int maxLines = 2000;
     private int maxVisibleLines = 24;
     private boolean fileHeaders = true;
+    private BiConsumer<FileDiff, DiffLine> onLineClicked;
+    private BiFunction<FileDiff, DiffLine, Node> belowLine;
 
     public DiffView() {
         getStyleClass().add("bs-diff");
@@ -85,6 +94,30 @@ public class DiffView extends ScrollPane {
         rebuild();
     }
 
+    /** Called with a line's file and line when it is clicked; null: lines are not clickable. */
+    public void setOnLineClicked(BiConsumer<FileDiff, DiffLine> handler) {
+        this.onLineClicked = handler;
+        rebuild();
+    }
+
+    /**
+     * What to show under each line (comments…): called for every line on each rebuild, null for nothing.
+     * The view grows with what it shows, up to {@link #setMaxVisibleLines} rows.
+     */
+    public void setBelowLine(BiFunction<FileDiff, DiffLine, Node> below) {
+        this.belowLine = below;
+        rebuild();
+    }
+
+    /** Builds the rows again, e.g. after what {@link #setBelowLine} shows has changed. Keeps the scroll position. */
+    public void refresh() {
+        double v = getVvalue();
+        double h = getHvalue();
+        rebuild();
+        setVvalue(v);
+        setHvalue(h);
+    }
+
     /** The diff shown, in unified format. */
     public String unified() {
         StringBuilder sb = new StringBuilder();
@@ -101,10 +134,37 @@ public class DiffView extends ScrollPane {
         double numberMin = 10 + numberWidth * 8.5;
         rows.getChildren().clear();
         for (Row r : list) {
-            rows.getChildren().add(row(r, numberMin));
+            Node row = row(r, numberMin);
+            rows.getChildren().add(row);
+            if (r.line() != null) {
+                if (onLineClicked != null) {
+                    row.getStyleClass().add("bs-diff-clickable");
+                    row.setOnMouseClicked(e -> {
+                        if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 1 && e.isStillSincePress()) {
+                            onLineClicked.accept(r.file(), r.line());
+                        }
+                    });
+                }
+                Node below = belowLine == null ? null : belowLine.apply(r.file(), r.line());
+                if (below != null) {
+                    VBox wrap = new VBox(below);
+                    wrap.getStyleClass().add("bs-diff-below");
+                    rows.getChildren().add(wrap);
+                }
+            }
         }
-        double height = Math.min(list.size(), maxVisibleLines) * LINE_HEIGHT + 6;
-        setPrefViewportHeight(height);
+        double estimate = Math.min(list.size(), maxVisibleLines) * LINE_HEIGHT + 6;
+        prefViewportHeightProperty().unbind();
+        if (list.size() > maxVisibleLines) {
+            setVbarPolicy(ScrollBarPolicy.AS_NEEDED);
+            setPrefViewportHeight(estimate);
+        } else {
+            // As tall as the rows and whatever is shown under them, once they are laid out (+1: rounding
+            // would otherwise show a scroll bar that scrolls nothing).
+            setVbarPolicy(ScrollBarPolicy.NEVER);
+            prefViewportHeightProperty().bind(Bindings.createDoubleBinding(
+                    () -> rows.getHeight() > 0 ? Math.ceil(rows.getHeight()) + 1 : estimate, rows.heightProperty()));
+        }
         setMaxHeight(Region.USE_PREF_SIZE);
     }
 

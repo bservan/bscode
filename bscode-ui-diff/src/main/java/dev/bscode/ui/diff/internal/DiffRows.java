@@ -17,10 +17,11 @@ public final class DiffRows {
      *
      * @param oldNumber 0 when the line has no number on that side
      * @param count     for {@link Kind#MORE}: lines left out
-     * @param file      the file, for {@link Kind#FILE} rows
+     * @param file      the file, for {@link Kind#FILE} rows and line rows
+     * @param line      the line, for {@link Kind#CONTEXT}, {@link Kind#ADDED} and {@link Kind#REMOVED} rows
      */
     public record Row(Kind kind, String text, int oldNumber, int newNumber, boolean noNewline, long count,
-            FileDiff file) {
+            FileDiff file, DiffLine line) {
     }
 
     private DiffRows() {
@@ -38,14 +39,14 @@ public final class DiffRows {
         long more = 0;
         for (FileDiff file : files) {
             if (fileHeaders) {
-                rows.add(new Row(Kind.FILE, file.path(), 0, 0, false, 0, file));
+                rows.add(new Row(Kind.FILE, file.path(), 0, 0, false, 0, file, null));
             }
             if (file.binary()) {
-                rows.add(new Row(Kind.BINARY, "", 0, 0, false, 0, null));
+                rows.add(new Row(Kind.BINARY, "", 0, 0, false, 0, null, null));
                 continue;
             }
             if (file.hunks().isEmpty()) {
-                rows.add(new Row(Kind.EMPTY, "", 0, 0, false, 0, null));
+                rows.add(new Row(Kind.EMPTY, "", 0, 0, false, 0, null, null));
                 continue;
             }
             for (Hunk hunk : file.hunks()) {
@@ -53,7 +54,7 @@ public final class DiffRows {
                     more += hunk.lines().size();
                     continue;
                 }
-                rows.add(new Row(Kind.HUNK, header(hunk), 0, 0, false, 0, null));
+                rows.add(new Row(Kind.HUNK, header(hunk), 0, 0, false, 0, null, null));
                 for (DiffLine line : hunk.lines()) {
                     if (shown >= maxLines) {
                         more++;
@@ -65,13 +66,13 @@ public final class DiffRows {
                         case REMOVED -> Kind.REMOVED;
                     };
                     rows.add(new Row(kind, display(line.text()), line.oldNumber(), line.newNumber(),
-                            line.noNewline(), 0, null));
+                            line.noNewline(), 0, file, line));
                     shown++;
                 }
             }
         }
         if (more > 0) {
-            rows.add(new Row(Kind.MORE, "", 0, 0, false, more, null));
+            rows.add(new Row(Kind.MORE, "", 0, 0, false, more, null, null));
         }
         return rows;
     }

@@ -9,6 +9,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.bscode.forge.Branch;
 import dev.bscode.forge.ChangeRequest;
@@ -18,6 +19,7 @@ import dev.bscode.forge.CodeHost;
 import dev.bscode.forge.Comment;
 import dev.bscode.forge.IssueDetails;
 import dev.bscode.forge.ItemState;
+import dev.bscode.forge.LineComment;
 import dev.bscode.forge.RepoIssue;
 import dev.bscode.forge.ReviewVerdict;
 import dev.bscode.forge.StateFilter;
@@ -120,23 +122,49 @@ final class GitLabHost implements CodeHost {
         if (m == null) {
             throw new IOException("Empty answer for !" + number);
         }
+        List<Comment> comments = new ArrayList<>();
+        List<LineComment> lineComments = new ArrayList<>();
+        notes(path, comments, lineComments);
         return new ChangeRequestDetails(merge(m), Json.text(m.path("description")), Json.date(m.path("created_at")),
-                notes(path));
+                comments, lineComments);
     }
 
-    /** What people wrote, without GitLab's own notes ("added 1 commit", "changed the title"…). */
-    private List<Comment> notes(String path) throws IOException, InterruptedException {
+    /**
+     * What people wrote, without GitLab's own notes ("added 1 commit", "changed the title"…): the
+     * discussion, and the comments on lines of the diff (DiffNotes).
+     */
+    private void notes(String path, List<Comment> comments, List<LineComment> lineComments)
+            throws IOException, InterruptedException {
         JsonNode list = client.get(path + "/notes", "sort", "asc", "order_by", "created_at", "per_page", "100");
-        List<Comment> out = new ArrayList<>();
-        if (list != null) {
-            for (JsonNode n : list) {
-                if (!n.path("system").asBoolean()) {
-                    out.add(new Comment(Json.text(n.path("author").path("name")), Json.date(n.path("created_at")),
-                            Json.text(n.path("body"))));
-                }
+        if (list == null) {
+            return;
+        }
+        for (JsonNode n : list) {
+            if (n.path("system").asBoolean()) {
+                continue;
+            }
+            String author = Json.text(n.path("author").path("name"));
+            LineComment onLine = "DiffNote".equals(n.path("type").asText()) ? onLine(n.path("position"), n, author) : null;
+            if (onLine != null) {
+                lineComments.add(onLine);
+            } else {
+                comments.add(new Comment(author, Json.date(n.path("created_at")), Json.text(n.path("body"))));
             }
         }
-        return out;
+    }
+
+    /** A DiffNote's line; null when its position names no line (then it is shown in the discussion). */
+    private static LineComment onLine(JsonNode position, JsonNode note, String author) {
+        int oldLine = position.path("old_line").asInt(0);
+        int newLine = position.path("new_line").asInt(0);
+        String newPath = Json.text(position.path("new_path"));
+        String oldPath = Json.text(position.path("old_path"));
+        String path = newPath != null ? newPath : oldPath;
+        if (path == null || oldLine <= 0 && newLine <= 0) {
+            return null;
+        }
+        return new LineComment(path, oldPath, Math.max(oldLine, 0), Math.max(newLine, 0), Json.text(note.path("body")),
+                author, Json.date(note.path("created_at")));
     }
 
     @Override
@@ -177,16 +205,41 @@ final class GitLabHost implements CodeHost {
     }
 
     @Override
-    public void review(String repo, int number, ReviewVerdict verdict, String body)
+    public void review(String repo, int number, ReviewVerdict verdict, String body, List<LineComment> lineComments)
             throws IOException, InterruptedException {
         if (!verdicts().contains(verdict)) {
             throw new IllegalArgumentException("GitLab can't post " + verdict);
         }
         String text = body == null ? "" : body.strip();
-        if (text.isEmpty() && verdict != ReviewVerdict.APPROVE) {
+        List<LineComment> lines = lineComments == null ? List.of()
+                : lineComments.stream().filter(c -> !c.body().isBlank()).toList();
+        if (text.isEmpty() && CodeHost.needsText(verdict, lines.size())) {
             throw new IllegalArgumentException("A review needs a text");
         }
         String path = project(repo) + "/merge_requests/" + Repos.number(number);
+        if (!lines.isEmpty()) {
+            // A line's place is given against the merge request's commits as GitLab last computed them.
+            JsonNode m = client.get(path);
+            JsonNode refs = m == null ? null : m.path("diff_refs");
+            if (refs == null || Json.text(refs.path("head_sha")) == null || Json.text(refs.path("base_sha")) == null) {
+                throw new IOException("GitLab gave no diff_refs for !" + number);
+            }
+            for (LineComment c : lines) {
+                ObjectNode discussion = JsonNodeFactory.instance.objectNode().put("body", c.body().strip());
+                ObjectNode position = discussion.putObject("position").put("position_type", "text")
+                        .put("base_sha", Json.text(refs.path("base_sha")))
+                        .put("start_sha", Json.text(refs.path("start_sha")))
+                        .put("head_sha", Json.text(refs.path("head_sha")))
+                        .put("old_path", c.oldPath()).put("new_path", c.path());
+                if (c.oldLine() > 0) {
+                    position.put("old_line", c.oldLine());
+                }
+                if (c.newLine() > 0) {
+                    position.put("new_line", c.newLine());
+                }
+                client.post(path + "/discussions", discussion);
+            }
+        }
         if (!text.isEmpty()) {
             client.post(path + "/notes", JsonNodeFactory.instance.objectNode().put("body", text));
         }
@@ -238,7 +291,8 @@ final class GitLabHost implements CodeHost {
         if (i == null) {
             throw new IOException("Empty answer for #" + number);
         }
-        return new IssueDetails(issue(i), Json.text(i.path("description")), Json.date(i.path("created_at")),
-                notes(path));
+        List<Comment> comments = new ArrayList<>();
+        notes(path, comments, new ArrayList<>()); // issues have no diff
+        return new IssueDetails(issue(i), Json.text(i.path("description")), Json.date(i.path("created_at")), comments);
     }
 }

@@ -3,6 +3,18 @@
 A cross-platform desktop AI client: chat, agent mode with tools, local or remote models,
 and plugins you can install, update or remove while the app runs.
 
+- **Chat** with any model: local runtimes, servers on your network, or the cloud (Claude, Gemini, Grok,
+  DeepSeek, Qwen, anything OpenAI-compatible). Answers render as Markdown; conversations are saved.
+- **Projects:** choose a folder and the agent works in it like a coding agent: it reads, searches and
+  edits files and runs commands. You decide how freely: ask before each change (with its diff), accept
+  edits, or plan (read only). In a git repository it knows the branch and changes.
+- **Repository page:** the project's pull or merge requests on GitHub or GitLab, with their discussion
+  and diff, branches and issues. Review a pull request with the agent: it drafts the review and comments
+  on lines; you edit, add your own line comments and post.
+- **Tasks page:** your Jira issues (Cloud or Data Center): details, comments, status changes.
+- **Tools from MCP servers** (local or remote), with ready-made integrations for GitHub, GitLab and
+  Atlassian, and an approval for every action that changes something.
+
 Java 21 · OSGi (Apache Felix) · Declarative Services · JavaFX · Maven + bnd
 
 ## Build and run
@@ -27,6 +39,15 @@ bscode/
   conf/           .cfg files loaded into Config Admin; edits apply live
 ~/.bscode/        per-user data (OSGi cache)
 ```
+
+### Projects, repositories and tasks
+
+In the chat, the project menu (left of the model list) opens a folder; the mode next to the send button
+says how freely the agent may act there. The branch badge beside the menu opens the **Repository** page.
+It needs an account for the repository's host: **Settings → GitHub (repository pages)** or **GitLab
+(repository pages)**, with a personal access token (or none, when the GitHub/GitLab integration for the
+same host has one). For **Tasks**, add a site in **Settings → Jira**: the Atlassian email and an API token
+for Cloud (or the Atlassian integration's), a personal access token for Data Center.
 
 ### Adding a model server
 
@@ -78,6 +99,20 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-provider-gemini` | plugin | Gemini over its own REST API (hand-written); thought signatures kept across tool calls |
 | `bscode-provider-xai`, `-deepseek`, `-qwen` | plugins | Grok, DeepSeek and Qwen, on the kit's OpenAI client (Qwen: region setting) |
 | `bscode-tools-basic` | plugin | `ToolProvider` with `get_current_time` |
+| `bscode-diff` | library bundle | Line diffs: compute (Myers), format and parse unified diffs |
+| `bscode-ui-diff` | library bundle | `DiffView`: line diffs as JavaFX nodes (numbers, added and removed lines, hunks), lines that can be clicked and get comments under them |
+| `bscode-project-api`, `bscode-project-store` | library, core bundle | `ProjectStore`: the project folders the agent works in, kept in the `projects` database |
+| `bscode-tools-workspace` | plugin | The agent's tools in a project folder: read, list, search, edit and write files (never outside it) and run commands |
+| `bscode-git-api`, `bscode-git` | library bundles | `GitService`: a folder's branch, upstream, changes and remotes, read with the git program (never written) |
+| `bscode-rest` | library bundle | `RestClient` for JSON services with a token: retries for reads only, sign-in cached and dropped on 401, errors in the service's words, a `Connection` kept current |
+| `bscode-jira-api`, `bscode-jira` | library bundle, plugin | `JiraSite`: Jira Cloud or Data Center over REST (search, details, transitions, comments) |
+| `bscode-ui-tasks` | plugin | Tasks page: your Jira issues, their details and comments, status changes |
+| `bscode-forge-api`, `bscode-forge` | library bundle, plugin | `CodeHost`: GitHub (and Enterprise) and GitLab over REST: pull/merge requests, their changes and line comments, reviews, branches, issues |
+| `bscode-ui-repository` | plugin | Repository page: the project's pull requests (with an agent-drafted review and line comments), branches and issues |
+| `bscode-mcp-api` | library bundle | `McpServers`: plugins hand remote MCP servers to the MCP host |
+| `bscode-oauth-api`, `bscode-oauth` | library bundles | OAuth 2.1 sign-in through the browser for plugins: discovery, client registration, PKCE, refresh |
+| `bscode-integration-kit` | library bundle | What integrations share: a remote MCP server opened through the host, signed in with OAuth or a token |
+| `bscode-integration-github`, `-gitlab`, `-atlassian` | plugins | The GitHub, GitLab and Atlassian (Jira, Confluence) MCP servers for the agent |
 | `bscode-launcher` | plain jar | Starts Felix, exports JavaFX packages, installs `bundles/` |
 | `bscode-dist` | assembly | Builds the runnable folder above |
 

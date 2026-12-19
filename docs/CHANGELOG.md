@@ -105,7 +105,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   pull or merge requests (description, comments and reviews, the changed files as a diff), branches
   (default, protected, the one checked out) and issues. Review a pull request with the agent: it reads
   the changes, and the project's code if it needs to, without changing anything, and drafts a review that
-  you edit and post as a comment, approval or change request (after a confirmation). Accounts are set up in
+  you edit and post as a comment, approval or change request (after a confirmation). Comments on lines:
+  those already posted show under their lines in the diff; click a line to add one, and the agent
+  suggests its own on the lines it means. They are posted with the review. Accounts are set up in
   Settings (a token, or the GitHub/GitLab integration's); the page offers to add one when a repository's
   host has none. Clicking the chat's git badge opens it (`bscode-forge-api`, `bscode-forge`,
   `bscode-ui-repository`, on the new REST library `bscode-rest`, which the Jira plugin now uses too).

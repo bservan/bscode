@@ -23,7 +23,8 @@ final class ReviewPrompt {
             request changes.
             Answer in Markdown: one or two sentences on what the change does and whether it is ready, then the \
             findings, most important first, each with the file and line, what is wrong, why it matters and a \
-            fix. Skip style nitpicks and praise. If you find nothing that needs changing, say so in one line.""";
+            fix. Skip style nitpicks and praise. If you find nothing that needs changing, say so in one line.
+            In the diff, each line starts with its number in the old and in the new version of the file, then             its +, - or space. A finding about one line can also be posted on that line: after the review, add             the heading `## Line comments` and, for each such comment, a heading `### path/to/file:LINE` (LINE             is the line's number in the new version; for a removed line write - and its old number, e.g.             `### src/A.java:-12`) followed by the comment. Only lines shown in the diff can get one. A finding             given as a line comment needs no more than a mention in the review above.""";
 
     private ReviewPrompt() {
     }
@@ -48,16 +49,15 @@ final class ReviewPrompt {
                 noDiff.add(f.path() + (f.binary() ? " (binary)" : " (too large to show)"));
                 continue;
             }
-            String one = "--- " + (f.oldPath() == null ? "/dev/null" : "a/" + f.oldPath()) + "\n+++ "
-                    + (f.newPath() == null ? "/dev/null" : "b/" + f.newPath()) + "\n" + f.patch()
-                    + (f.patch().endsWith("\n") ? "" : "\n");
+            String one = LineComments.numbered(f);
             if (diff.length() + one.length() > maxChars) {
                 left.add(f.path());
             } else {
                 diff.append(one);
             }
         }
-        sb.append("The diff (").append(files.size()).append(files.size() == 1 ? " file" : " files").append("):\n\n");
+        sb.append("The diff (").append(files.size()).append(files.size() == 1 ? " file" : " files")
+                .append("), each line with its old and new number:\n\n");
         sb.append("```diff\n").append(diff).append("```\n");
         if (!left.isEmpty()) {
             sb.append("\nThe diff was too long to send whole. Changed but not shown above (read them with the tools "

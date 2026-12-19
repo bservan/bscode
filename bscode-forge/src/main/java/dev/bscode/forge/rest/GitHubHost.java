@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -21,6 +22,7 @@ import dev.bscode.forge.CodeHost;
 import dev.bscode.forge.Comment;
 import dev.bscode.forge.IssueDetails;
 import dev.bscode.forge.ItemState;
+import dev.bscode.forge.LineComment;
 import dev.bscode.forge.RepoIssue;
 import dev.bscode.forge.ReviewVerdict;
 import dev.bscode.forge.StateFilter;
@@ -31,6 +33,7 @@ final class GitHubHost implements CodeHost {
 
     /** A pull request's files come 100 to a page; GitHub sends at most 3000. */
     private static final int MAX_FILE_PAGES = 10;
+    private static final int MAX_COMMENT_PAGES = 5;
 
     private final String id;
     private final String name;
@@ -142,7 +145,34 @@ final class GitHubHost implements CodeHost {
             }
         }
         comments.sort(Comparator.comparing(Comment::created, Comparator.nullsFirst(Comparator.naturalOrder())));
-        return new ChangeRequestDetails(pull(p), Json.text(p.path("body")), Json.date(p.path("created_at")), comments);
+        return new ChangeRequestDetails(pull(p), Json.text(p.path("body")), Json.date(p.path("created_at")), comments,
+                lineComments(r, n));
+    }
+
+    /** Review comments on lines; those on lines the diff no longer has ({@code line} null) are left out. */
+    private List<LineComment> lineComments(String r, int n) throws IOException, InterruptedException {
+        List<LineComment> out = new ArrayList<>();
+        for (int page = 1; page <= MAX_COMMENT_PAGES; page++) {
+            JsonNode list = client.get(r + "/pulls/" + n + "/comments", "per_page", "100", "page", String.valueOf(page));
+            if (list == null || list.isEmpty()) {
+                break;
+            }
+            for (JsonNode c : list) {
+                int line = c.path("line").asInt(0);
+                String path = Json.text(c.path("path"));
+                if (line <= 0 || path == null) {
+                    continue;
+                }
+                boolean left = "LEFT".equals(c.path("side").asText());
+                out.add(new LineComment(path, path, left ? line : 0, left ? 0 : line, Json.text(c.path("body")),
+                        Json.text(c.path("user").path("login")), Json.date(c.path("created_at"))));
+            }
+            if (list.size() < 100) {
+                break;
+            }
+        }
+        out.sort(Comparator.comparing(LineComment::created, Comparator.nullsFirst(Comparator.naturalOrder())));
+        return out;
     }
 
     private List<Comment> comments(String r, int n) throws IOException, InterruptedException {
@@ -181,15 +211,26 @@ final class GitHubHost implements CodeHost {
     }
 
     @Override
-    public void review(String repo, int number, ReviewVerdict verdict, String body)
+    public void review(String repo, int number, ReviewVerdict verdict, String body, List<LineComment> lineComments)
             throws IOException, InterruptedException {
         String text = body == null ? "" : body.strip();
-        if (text.isEmpty() && verdict != ReviewVerdict.APPROVE) {
+        List<LineComment> lines = lineComments == null ? List.of()
+                : lineComments.stream().filter(c -> !c.body().isBlank()).toList();
+        if (text.isEmpty() && CodeHost.needsText(verdict, lines.size())) {
             throw new IllegalArgumentException("A review needs a text");
         }
         ObjectNode review = JsonNodeFactory.instance.objectNode().put("event", verdict.name());
         if (!text.isEmpty()) {
             review.put("body", text);
+        }
+        if (!lines.isEmpty()) {
+            // One review with all of them: GitHub posts it whole or not at all.
+            ArrayNode comments = review.putArray("comments");
+            for (LineComment c : lines) {
+                comments.addObject().put("path", c.onOldSide() ? c.oldPath() : c.path())
+                        .put("line", c.line()).put("side", c.onOldSide() ? "LEFT" : "RIGHT")
+                        .put("body", c.body().strip());
+            }
         }
         client.post(repo(repo) + "/pulls/" + Repos.number(number) + "/reviews", review);
     }

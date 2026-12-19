@@ -51,8 +51,20 @@ public interface CodeHost {
     /** The files a pull (merge) request changes, with their diffs. */
     List<ChangedFile> changes(String repo, int number) throws IOException, InterruptedException;
 
-    /** Posts a review: its text, and with {@link ReviewVerdict#APPROVE} or {@link ReviewVerdict#REQUEST_CHANGES} that too. */
-    void review(String repo, int number, ReviewVerdict verdict, String body) throws IOException, InterruptedException;
+    /**
+     * Posts a review: its text, its comments on lines of the diff ({@link LineComment#draft}), and with
+     * {@link ReviewVerdict#APPROVE} or {@link ReviewVerdict#REQUEST_CHANGES} that too. A review needs a text
+     * unless it approves, or comments with line comments only.
+     *
+     * @throws IllegalArgumentException when it needs a text and has none, or the host can't post the verdict
+     */
+    void review(String repo, int number, ReviewVerdict verdict, String body, List<LineComment> lineComments)
+            throws IOException, InterruptedException;
+
+    /** Whether a review needs a text: it does unless it approves, or comments with line comments only. */
+    static boolean needsText(ReviewVerdict verdict, int lineComments) {
+        return verdict == ReviewVerdict.REQUEST_CHANGES || verdict == ReviewVerdict.COMMENT && lineComments == 0;
+    }
 
     /** Branches, the default one first. */
     List<Branch> branches(String repo, int max) throws IOException, InterruptedException;

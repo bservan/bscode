@@ -3,7 +3,7 @@
  * files', with line numbers, added and removed lines and hunk headers, in the theme's colors.
  */
 @Export
-@Version("1.0.0")
+@Version("1.1.0")
 package dev.bscode.ui.diff;
 
 import org.osgi.annotation.bundle.Export;

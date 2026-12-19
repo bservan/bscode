@@ -33,6 +33,21 @@ class DiffRowsTest {
     }
 
     @Test
+    void lineRowsKnowTheirFileAndLineForClicksAndComments() {
+        FileDiff d = Diff.files("a.txt", "one\ntwo\n", "a.txt", "one\n2\n");
+        List<Row> rows = DiffRows.of(List.of(d), true, 100);
+        for (Row r : rows) {
+            boolean isLine = r.kind() == Kind.CONTEXT || r.kind() == Kind.ADDED || r.kind() == Kind.REMOVED;
+            assertEquals(isLine, r.line() != null, r.toString());
+            if (isLine) {
+                assertEquals(d, r.file());
+                assertEquals(r.newNumber(), r.line().newNumber());
+                assertEquals(r.oldNumber(), r.line().oldNumber());
+            }
+        }
+    }
+
+    @Test
     void severalFilesGetHeadersAndBinaryOrEmptyOnesSaySo() {
         List<FileDiff> files = UnifiedDiff.parse("""
                 diff --git a/logo.png b/logo.png

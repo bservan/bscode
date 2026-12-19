@@ -22,6 +22,7 @@ import dev.bscode.forge.Branch;
 import dev.bscode.forge.ChangeRequest;
 import dev.bscode.forge.ChangeRequestDetails;
 import dev.bscode.forge.ChangedFile;
+import dev.bscode.forge.LineComment;
 import dev.bscode.forge.ItemState;
 import dev.bscode.forge.RepoIssue;
 import dev.bscode.forge.ReviewVerdict;
@@ -92,6 +93,44 @@ class GitHubHostTest {
     }
 
     @Test
+    void lineCommentsOnBothSidesAndNotTheOutdatedOnes() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, 200, switch (r.path()) {
+            case "/repos/o/r/pulls/7" -> "{\"number\":7,\"title\":\"t\",\"state\":\"open\"}";
+            case "/repos/o/r/pulls/7/comments" -> "[{\"path\":\"a.java\",\"line\":12,\"side\":\"RIGHT\",\"body\":\"here\","
+                    + "\"user\":{\"login\":\"cy\"},\"created_at\":\"2026-12-02T00:00:00Z\"},"
+                    + "{\"path\":\"a.java\",\"line\":null,\"original_line\":3,\"side\":\"RIGHT\",\"body\":\"outdated\"},"
+                    + "{\"path\":\"b.java\",\"line\":5,\"side\":\"LEFT\",\"body\":\"removed?\",\"user\":{\"login\":\"bob\"},"
+                    + "\"created_at\":\"2026-12-01T00:00:00Z\"}]";
+            default -> "[]";
+        }));
+        List<LineComment> lines = host.changeRequest("o/r", 7).lineComments();
+        assertEquals(2, lines.size());
+        assertEquals(new LineComment("b.java", "b.java", 5, 0, "removed?", "bob", java.time.Instant.parse("2026-12-01T00:00:00Z")),
+                lines.get(0), "oldest first, on the old side");
+        assertEquals(12, lines.get(1).newLine());
+        assertEquals(0, lines.get(1).oldLine());
+    }
+
+    @Test
+    void lineCommentsGoInTheOneReview() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, 200, "{}"));
+        host.review("o/r", 7, ReviewVerdict.COMMENT, "", List.of(
+                LineComment.draft("new.java", "old.java", 0, 12, " add a test "),
+                LineComment.draft("new.java", "old.java", 4, 0, "why?"),
+                LineComment.draft("new.java", "old.java", 3, 3, "  ")));
+        assertEquals(1, server.received().size());
+        assertEquals(json.readTree("""
+                {"event":"COMMENT","comments":[
+                  {"path":"new.java","line":12,"side":"RIGHT","body":"add a test"},
+                  {"path":"old.java","line":4,"side":"LEFT","body":"why?"}]}"""), json.readTree(server.last().body()),
+                "no text needed with line comments; blank ones left out");
+        assertThrows(IllegalArgumentException.class, () -> host.review("o/r", 7, ReviewVerdict.REQUEST_CHANGES, "",
+                List.of(LineComment.draft("a", null, 0, 1, "x"))), "asking for changes needs a text");
+        assertThrows(IllegalArgumentException.class, () -> host.review("o/r", 7, ReviewVerdict.COMMENT, "",
+                List.of(LineComment.draft("a", null, 0, 1, " "))));
+    }
+
+    @Test
     void filesOfEveryKindAndAllPages() throws Exception {
         AtomicInteger pages = new AtomicInteger();
         server.answer((ex, r) -> {
@@ -127,14 +166,14 @@ class GitHubHostTest {
             posts.incrementAndGet();
             FakeServer.plain(ex, 502, "{}");
         });
-        assertThrows(HttpStatusException.class, () -> host.review("o/r", 7, ReviewVerdict.REQUEST_CHANGES, " Fix it. "));
+        assertThrows(HttpStatusException.class, () -> host.review("o/r", 7, ReviewVerdict.REQUEST_CHANGES, " Fix it. ", List.of()));
         assertEquals(1, posts.get(), "never sent twice");
         assertEquals("/repos/o/r/pulls/7/reviews", server.last().path());
         assertEquals(json.readTree("{\"event\":\"REQUEST_CHANGES\",\"body\":\"Fix it.\"}"), json.readTree(server.last().body()));
         server.answer((ex, r) -> FakeServer.plain(ex, 200, "{}"));
-        host.review("o/r", 7, ReviewVerdict.APPROVE, "");
+        host.review("o/r", 7, ReviewVerdict.APPROVE, "", List.of());
         assertEquals(json.readTree("{\"event\":\"APPROVE\"}"), json.readTree(server.last().body()));
-        assertThrows(IllegalArgumentException.class, () -> host.review("o/r", 7, ReviewVerdict.COMMENT, " "));
+        assertThrows(IllegalArgumentException.class, () -> host.review("o/r", 7, ReviewVerdict.COMMENT, " ", List.of()));
     }
 
     @Test
@@ -173,6 +212,6 @@ class GitHubHostTest {
         server.answer((ex, r) -> FakeServer.plain(ex, 422,
                 "{\"message\":\"Unprocessable Entity\",\"errors\":[\"Can not approve your own pull request\"]}"));
         assertEquals("Unprocessable Entity Can not approve your own pull request",
-                assertThrows(HttpStatusException.class, () -> host.review("o/r", 7, ReviewVerdict.APPROVE, "")).getMessage());
+                assertThrows(HttpStatusException.class, () -> host.review("o/r", 7, ReviewVerdict.APPROVE, "", List.of())).getMessage());
     }
 }
