@@ -18,6 +18,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-rest</artifactId></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.cm</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-i18n</artifactId><type>test-jar</type><scope>test</scope></dependency>

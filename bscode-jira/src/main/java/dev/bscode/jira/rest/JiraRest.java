@@ -21,6 +21,7 @@ import dev.bscode.jira.JiraSite;
 import dev.bscode.jira.JiraTransition;
 import dev.bscode.jira.StatusCategory;
 import dev.bscode.jira.TextFormat;
+import dev.bscode.rest.RestClient;
 
 /**
  * A Jira site over its REST API: Cloud (v3: rich text as documents, the enhanced JQL search) or Data
@@ -40,10 +41,10 @@ final class JiraRest implements JiraSite {
     private final URI base;
     private final boolean cloud;
     private final String jql;
-    private final JiraClient client;
+    private final RestClient client;
     private final String api;
 
-    JiraRest(String id, String name, URI base, boolean cloud, String jql, JiraClient client) {
+    JiraRest(String id, String name, URI base, boolean cloud, String jql, RestClient client) {
         this.id = id;
         this.name = name;
         this.base = base;
@@ -168,6 +169,20 @@ final class JiraRest implements JiraSite {
 
     private TextFormat format() {
         return cloud ? TextFormat.MARKDOWN : TextFormat.PLAIN;
+    }
+
+    /** Jira's own words for an error: {@code errorMessages} and {@code errors}. */
+    static String errorOf(int status, JsonNode body) {
+        StringBuilder sb = new StringBuilder();
+        body.path("errorMessages").forEach(m -> append(sb, m.asText()));
+        body.path("errors").properties().forEach(e -> append(sb, e.getKey() + ": " + e.getValue().asText()));
+        return sb.toString();
+    }
+
+    private static void append(StringBuilder sb, String text) {
+        if (text != null && !text.isBlank()) {
+            sb.append(sb.isEmpty() ? "" : " ").append(text.strip());
+        }
     }
 
     private static String checkKey(String key) {

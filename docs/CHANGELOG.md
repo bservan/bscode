@@ -101,6 +101,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   an API token) and Jira Data Center or Server (personal access token), over their REST APIs. Each site
   has its own settings and Connections card; a refused sign-in says where to fix it (`bscode-jira-api`,
   `bscode-jira`, `bscode-ui-tasks`).
+- Repository page: for a project whose git remote is on GitHub (or GitHub Enterprise) or GitLab, its
+  pull or merge requests (description, comments and reviews, the changed files as a diff), branches
+  (default, protected, the one checked out) and issues. Review a pull request with the agent: it reads
+  the changes, and the project's code if it needs to, without changing anything, and drafts a review that
+  you edit and post as a comment, approval or change request (after a confirmation). Accounts are set up in
+  Settings (a token, or the GitHub/GitLab integration's); the page offers to add one when a repository's
+  host has none. Clicking the chat's git badge opens it (`bscode-forge-api`, `bscode-forge`,
+  `bscode-ui-repository`, on the new REST library `bscode-rest`, which the Jira plugin now uses too).
+- Tab panes follow the theme (an accent line under the chosen tab).
 - Diff view (`bscode-ui-diff`, on the `bscode-diff` library): line numbers, added and removed lines,
   hunks, several files, in the theme's colors; the context menu copies the diff.
 - Integrations with GitHub, GitLab and Atlassian Cloud (Jira, Confluence) through their MCP servers,

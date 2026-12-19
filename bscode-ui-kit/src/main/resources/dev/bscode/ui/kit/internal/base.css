@@ -458,6 +458,28 @@
 }
 .bs-hero-mark .bs-icon { -fx-background-color: -bs-accent; }
 
+/* ---------- tabs: text with an accent underline ---------- */
+.tab-pane > .tab-header-area { -fx-padding: 0; }
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: -bs-border, -bs-bg;
+    -fx-background-insets: 0, 0 0 1 0;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 6 14 6 14;
+    -fx-cursor: hand;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab:selected { -fx-border-color: transparent transparent -bs-accent transparent; }
+.tab-pane > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label { -fx-text-fill: -bs-text-muted; }
+.tab-pane > .tab-header-area > .headers-region > .tab:hover > .tab-container > .tab-label,
+.tab-pane > .tab-header-area > .headers-region > .tab:selected > .tab-container > .tab-label { -fx-text-fill: -bs-text; }
+.tab-pane > .tab-header-area > .headers-region > .tab > .tab-container > .focus-indicator { -fx-border-color: transparent; }
+.tab-pane > .tab-content-area { -fx-background-color: transparent; -fx-padding: 0; }
+
 /* ---------- dialogs, menus, tooltips ---------- */
 
 .dialog-pane {

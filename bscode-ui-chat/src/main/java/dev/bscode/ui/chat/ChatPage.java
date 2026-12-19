@@ -1,6 +1,8 @@
 package dev.bscode.ui.chat;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -22,6 +24,7 @@ import dev.bscode.conversation.ConversationStore;
 import dev.bscode.git.GitService;
 import dev.bscode.project.ProjectStore;
 import dev.bscode.api.model.ModelProvider;
+import dev.bscode.api.ui.Navigator;
 import dev.bscode.api.ui.UiContribution;
 import dev.bscode.ui.kit.Icons;
 import javafx.scene.Node;
@@ -40,6 +43,9 @@ public class ChatPage implements UiContribution {
     private ExecutorService storeWork;
     private final List<ModelProvider> providers = new CopyOnWriteArrayList<>();
     private volatile ChatView view;
+    private final AtomicReference<Navigator> navigator = new AtomicReference<>();
+    /** The Repository page's id (bscode-ui-repository, a plugin this one doesn't import). */
+    static final String REPOSITORY_PAGE = "repository";
 
     @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
             policyOption = ReferencePolicyOption.GREEDY)
@@ -49,6 +55,31 @@ public class ChatPage implements UiContribution {
 
     void unsetAgent(AgentService service) {
         agent.compareAndSet(service, null);
+    }
+
+    /** Optional: to open the Repository page from the git badge. */
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
+            policyOption = ReferencePolicyOption.GREEDY)
+    void setNavigator(Navigator n) {
+        navigator.set(n);
+    }
+
+    void unsetNavigator(Navigator n) {
+        navigator.compareAndSet(n, null);
+    }
+
+    /** Whether the Repository page is there to show a folder's repository. */
+    boolean canOpenRepository() {
+        Navigator n = navigator.get();
+        return n != null && n.has(REPOSITORY_PAGE);
+    }
+
+    /** Shows a folder's repository on the Repository page (when there is one). */
+    void openRepository(Path folder) {
+        Navigator n = navigator.get();
+        if (n != null && folder != null) {
+            n.open(REPOSITORY_PAGE, Map.of("folder", folder.toString()));
+        }
     }
 
     /** Optional: without a store the chat works, but nothing is saved. */

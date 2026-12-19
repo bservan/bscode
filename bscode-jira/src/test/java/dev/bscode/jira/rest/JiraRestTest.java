@@ -27,11 +27,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.bscode.connection.ConnectionStatus;
 import dev.bscode.jira.JiraIssue;
 import dev.bscode.jira.JiraIssueDetails;
+import dev.bscode.net.http.MissingSignInException;
 import dev.bscode.jira.StatusCategory;
 import dev.bscode.jira.TextFormat;
 import dev.bscode.net.http.HttpStatusException;
 import dev.bscode.provider.kit.testing.DirectNetwork;
 import dev.bscode.provider.kit.testing.FakeServer;
+import dev.bscode.rest.RestClient;
+import dev.bscode.rest.RestConnection;
 
 class JiraRestTest {
 
@@ -40,7 +43,7 @@ class JiraRestTest {
     private final ObjectMapper json = new ObjectMapper();
     private final AtomicInteger refused = new AtomicInteger();
     private String authHeader = BASIC;
-    private JiraConnection connection;
+    private RestConnection connection;
 
     JiraRestTest() throws Exception {
         server = new FakeServer();
@@ -53,9 +56,11 @@ class JiraRestTest {
 
     private JiraRest site(boolean cloud) {
         URI base = URI.create(server.url("/jira"));
-        connection = new JiraConnection("work", base, cloud, Optional.empty());
-        JiraClient client = new JiraClient(base, HttpClient.newHttpClient(), new DirectNetwork(), Duration.ofSeconds(10),
-                new JiraClient.Auth() {
+        connection = new RestConnection("jira:work", "work", () -> "Jira", base.toString(), Optional.empty(),
+                who -> "Signed in as " + who);
+        RestClient client = RestClient.builder(base, new DirectNetwork()).http(HttpClient.newHttpClient())
+                .timeout(Duration.ofSeconds(10))
+                .auth(new RestClient.Auth() {
                     @Override
                     public String header() {
                         return authHeader;
@@ -65,9 +70,13 @@ class JiraRestTest {
                     public void refused() {
                         refused.incrementAndGet();
                     }
-                }, connection, "no sign-in");
+                })
+                .listener(connection)
+                .missingAuth(() -> new MissingSignInException("no sign-in"))
+                .errors(JiraRest::errorOf)
+                .build();
         JiraRest site = new JiraRest("work", "work", base, cloud, "assignee = currentUser()", client);
-        connection.attach(site);
+        connection.whoAmI(site::myself);
         return site;
     }
 
@@ -232,7 +241,7 @@ class JiraRestTest {
     @Test
     void withoutASignInNothingIsSent() {
         authHeader = null;
-        HttpStatusException e = assertThrows(dev.bscode.jira.MissingSignInException.class, () -> site(true).search("x", 10));
+        HttpStatusException e = assertThrows(MissingSignInException.class, () -> site(true).search("x", 10));
         assertEquals(401, e.status());
         assertEquals("no sign-in", e.getMessage());
         assertTrue(server.received().isEmpty());
@@ -251,6 +260,5 @@ class JiraRestTest {
         assertTrue(checked.message().contains("Ann Example"), checked.message());
         assertEquals("/jira/rest/api/3/myself", server.last().path());
         assertEquals("jira:work", connection.id());
-        assertFalse(connection.type().isBlank());
     }
 }

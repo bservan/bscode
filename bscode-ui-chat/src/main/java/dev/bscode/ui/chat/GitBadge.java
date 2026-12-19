@@ -47,7 +47,12 @@ final class GitBadge {
         button.getStyleClass().addAll(Styles.GHOST, "bs-git-badge");
         button.setGraphic(Icons.icon(Icons.BRANCH, 14));
         button.setMnemonicParsing(false);
-        button.setOnAction(e -> refresh());
+        button.setOnAction(e -> {
+            refresh();
+            if (page.canOpenRepository()) {
+                page.openRepository(folder);
+            }
+        });
         languageSubscription = Texts.localeProperty().subscribe((before, now) -> show());
         show();
     }
@@ -129,7 +134,7 @@ final class GitBadge {
         for (GitRemote r : s.remotes()) {
             tip.append('\n').append(r.name()).append(": ").append(r.url());
         }
-        tip.append('\n').append(MSG.get("git.refresh"));
+        tip.append('\n').append(page.canOpenRepository() ? MSG.get("git.open") : MSG.get("git.refresh"));
         button.setTooltip(new Tooltip(tip.toString()));
     }
 

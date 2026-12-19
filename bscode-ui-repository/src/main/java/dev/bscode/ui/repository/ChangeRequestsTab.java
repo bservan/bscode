@@ -1,0 +1,336 @@
+package dev.bscode.ui.repository;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import dev.bscode.api.agent.AgentService;
+import dev.bscode.diff.FileDiff;
+import dev.bscode.diff.UnifiedDiff;
+import dev.bscode.forge.ChangeRequest;
+import dev.bscode.forge.ChangeRequestDetails;
+import dev.bscode.forge.ChangedFile;
+import dev.bscode.forge.ReviewVerdict;
+import dev.bscode.i18n.Messages;
+import dev.bscode.ui.diff.DiffView;
+import dev.bscode.ui.kit.Dialogs;
+import dev.bscode.ui.kit.Icons;
+import dev.bscode.ui.kit.Styles;
+import dev.bscode.ui.kit.Texts;
+import dev.bscode.ui.kit.Ui;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
+
+/** Pull (merge) requests: list, conversation, files changed, and the review. FX thread only. */
+final class ChangeRequestsTab {
+
+    private static final Messages MSG = Messages.of(ChangeRequestsTab.class);
+    private static final int MAX = 50;
+    /** Diff lines drawn at most; the rest is counted. */
+    private static final int MAX_DIFF_LINES = 6000;
+
+    private final RepositoryPage page;
+    private final Repo repo;
+    private final ObservableList<ModelChoice> models;
+    private final javafx.beans.property.ObjectProperty<ModelChoice> model;
+    private final Map<String, Review> reviews;
+    private final ListDetail<ChangeRequest> pane;
+    private long detailGeneration;
+    private ChangeRequestDetails shown;
+    private List<ChangedFile> shownFiles;
+    private Tab openTab;
+
+    ChangeRequestsTab(RepositoryPage page, Repo repo, ObservableList<ModelChoice> models,
+            javafx.beans.property.ObjectProperty<ModelChoice> model, Map<String, Review> reviews) {
+        this.page = page;
+        this.repo = repo;
+        this.models = models;
+        this.model = model;
+        this.reviews = reviews;
+        pane = new ListDetail<>(page, repo.host().name(),
+                state -> () -> repo.host().changeRequests(repo.ref().path(), state, MAX),
+                this::cell, ChangeRequest::number, this::show);
+        pane.reload();
+    }
+
+    Node root() {
+        return pane.root();
+    }
+
+    void reload() {
+        pane.reload();
+    }
+
+    void refresh() {
+        pane.refresh();
+        if (shown != null) {
+            render(shown, shownFiles);
+        }
+    }
+
+    void dispose() {
+        pane.dispose();
+        detailGeneration++;
+    }
+
+    private String sign() {
+        return repo.gitLab() ? "!" : "#";
+    }
+
+    private Node cell(ChangeRequest r) {
+        Label number = Ui.mono(sign() + r.number());
+        HBox top = new HBox(8, number, Ui.hspacer(), Views.state(r.state(), r.draft()));
+        top.setAlignment(Pos.CENTER_LEFT);
+        Label title = Ui.text(r.title());
+        title.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+        Label meta = Ui.caption(Views.dots(r.author(), r.sourceBranch(), Views.date(r.updated())));
+        meta.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+        VBox box = new VBox(2, top, title, meta);
+        box.setPadding(new Insets(4, 2, 4, 2));
+        box.setMinWidth(0);
+        return box;
+    }
+
+    private void show(ChangeRequest r) {
+        long g = ++detailGeneration;
+        if (r == null) {
+            shown = null;
+            pane.clearDetails();
+            return;
+        }
+        if (shown == null || shown.request().number() != r.number()) {
+            shown = null;
+            pane.details().getChildren().setAll(Ui.caption(MSG.get("repo.loading")));
+        }
+        shownFiles = null;
+        filesFor = -1;
+        filesError = null;
+        String path = repo.ref().path();
+        page.run(() -> repo.host().changeRequest(path, r.number()), d -> {
+            if (g == detailGeneration) {
+                render(d, filesFor == r.number() ? shownFiles : null);
+            }
+        }, e -> {
+            if (g == detailGeneration) {
+                shown = null;
+                pane.details().getChildren().setAll(Views.error(Views.problem(repo.host().name(), e)));
+            }
+        });
+        page.run(() -> repo.host().changes(path, r.number()), files -> {
+            if (g == detailGeneration) {
+                shownFiles = files;
+                filesFor = r.number();
+                if (shown != null && shown.request().number() == r.number()) {
+                    render(shown, files);
+                }
+            }
+        }, e -> {
+            if (g == detailGeneration) {
+                shownFiles = List.of();
+                filesFor = r.number();
+                filesError = Views.problem(repo.host().name(), e);
+                if (shown != null && shown.request().number() == r.number()) {
+                    render(shown, shownFiles);
+                }
+            }
+        });
+    }
+
+    private String filesError;
+    /** The pull request {@link #shownFiles} belong to; -1 while they load. */
+    private int filesFor = -1;
+
+    private void render(ChangeRequestDetails d, List<ChangedFile> files) {
+        shown = d;
+        ChangeRequest r = d.request();
+        Label number = Ui.mono(sign() + r.number());
+        HBox top = new HBox(8, number, Views.state(r.state(), r.draft()));
+        top.setAlignment(Pos.CENTER_LEFT);
+        Label title = Ui.wrap(Ui.heading(r.title()));
+        String branches = r.sourceBranch() == null ? null
+                : MSG.get("pr.branches", r.sourceBranch(), r.targetBranch() == null ? "?" : r.targetBranch());
+        Label meta = Ui.wrap(Ui.caption(Views.dots(r.author(), branches, MSG.get("pr.updated", Views.date(r.updated())))));
+        Button open = Views.openButton(r.webUri(), repo.gitLab() ? MSG.get("pr.open.gitlab") : MSG.get("pr.open.github"));
+        HBox actions = new HBox(8, open);
+
+        TabPane tabs = new TabPane();
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        VBox talk = Views.conversation(d.description(), d.comments());
+        talk.setPadding(new Insets(12, 0, 0, 0));
+        Tab conversation = new Tab(MSG.get("pr.tab.conversation", d.comments().size()), talk);
+        Tab changes = new Tab(files == null ? MSG.get("pr.tab.files.loading") : MSG.get("pr.tab.files", files.size()),
+                files(files));
+        Tab review = new Tab(MSG.get("pr.tab.review"), reviewPane(d, files));
+        tabs.getTabs().setAll(conversation, changes, review);
+        String keep = openTab == null ? null : (String) openTab.getUserData();
+        conversation.setUserData("conversation");
+        changes.setUserData("files");
+        review.setUserData("review");
+        for (Tab t : tabs.getTabs()) {
+            if (t.getUserData().equals(keep)) {
+                tabs.getSelectionModel().select(t);
+            }
+        }
+        tabs.getSelectionModel().selectedItemProperty().subscribe(t -> openTab = t);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+        VBox body = new VBox(10, top, title, meta, actions, tabs);
+        VBox.setVgrow(body, Priority.ALWAYS);
+        pane.details().getChildren().setAll(body);
+    }
+
+    private Node files(List<ChangedFile> files) {
+        if (files == null) {
+            return pad(Ui.caption(MSG.get("repo.loading")));
+        }
+        if (files.isEmpty()) {
+            return pad(filesError != null ? Views.error(filesError) : Ui.caption(MSG.get("pr.files.none")));
+        }
+        List<FileDiff> diffs = new ArrayList<>();
+        List<String> without = new ArrayList<>();
+        long added = 0;
+        long removed = 0;
+        for (ChangedFile f : files) {
+            FileDiff diff = new FileDiff(f.oldPath(), f.newPath(), UnifiedDiff.parseHunks(f.patch()), f.binary());
+            added += diff.added();
+            removed += diff.removed();
+            if (f.patch().isBlank() && !f.binary() && f.oldPath() != null && f.newPath() != null
+                    && f.oldPath().equals(f.newPath())) {
+                without.add(f.path());
+            }
+            diffs.add(diff);
+        }
+        DiffView view = new DiffView();
+        view.setMaxLines(MAX_DIFF_LINES);
+        view.setMaxVisibleLines(10_000);
+        view.setDiffs(diffs);
+        VBox.setVgrow(view, Priority.ALWAYS);
+        VBox box = new VBox(8, Ui.caption(MSG.get("pr.files.summary", files.size(), added, removed)));
+        if (!without.isEmpty()) {
+            box.getChildren().add(Ui.wrap(Ui.caption(MSG.get("pr.files.without", String.join(", ", without)))));
+        }
+        box.getChildren().add(view);
+        box.setPadding(new Insets(8, 0, 0, 0));
+        return box;
+    }
+
+    private static Node pad(Node n) {
+        VBox box = new VBox(n);
+        box.setPadding(new Insets(12, 0, 0, 0));
+        return box;
+    }
+
+    private Node reviewPane(ChangeRequestDetails d, List<ChangedFile> files) {
+        int number = d.request().number();
+        Review review = reviews.computeIfAbsent(repo.key(number), k -> new Review());
+
+        ComboBox<ModelChoice> modelBox = new ComboBox<>(models);
+        modelBox.valueProperty().bindBidirectional(model);
+        modelBox.setPromptText(MSG.get("review.model.prompt"));
+        modelBox.setMaxWidth(320);
+        Button start = Ui.withIcon(Ui.primary(MSG.get("review.start")), Icons.SPARKLE);
+        Button stop = Ui.withIcon(Ui.secondary(MSG.get("review.stop")), Icons.STOP);
+        AgentService agent = page.agent();
+        start.disableProperty().bind(review.running().or(modelBox.valueProperty().isNull())
+                .or(javafx.beans.binding.Bindings.createBooleanBinding(() -> files == null || agent == null)));
+        stop.visibleProperty().bind(review.running());
+        stop.managedProperty().bind(review.running());
+        start.setOnAction(e -> {
+            if (!review.draft().get().isBlank() && !Dialogs.confirm(start, MSG.get("review.replace.title"),
+                    MSG.get("review.replace"), MSG.get("review.replace.ok"), false)) {
+                return;
+            }
+            review.start(agent, modelBox.getValue(), repo, ReviewPrompt.build(repo.ref(), d, files,
+                    ReviewPrompt.MAX_DIFF_CHARS));
+        });
+        stop.setOnAction(e -> review.cancel());
+        Label status = Ui.wrap(Ui.caption(""));
+        status.textProperty().bind(review.status());
+        HBox agentRow = new HBox(8, modelBox, start, stop);
+        agentRow.setAlignment(Pos.CENTER_LEFT);
+
+        TextArea text = new TextArea();
+        text.setWrapText(true);
+        text.setPrefRowCount(14);
+        Texts.prompt(text, MSG, "review.prompt");
+        text.textProperty().bindBidirectional(review.draft());
+        text.editableProperty().bind(review.running().not());
+        VBox.setVgrow(text, Priority.ALWAYS);
+
+        ComboBox<ReviewVerdict> verdict = new ComboBox<>();
+        for (ReviewVerdict v : ReviewVerdict.values()) {
+            if (repo.host().verdicts().contains(v)) {
+                verdict.getItems().add(v);
+            }
+        }
+        verdict.setValue(ReviewVerdict.COMMENT);
+        verdict.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(ReviewVerdict v) {
+                return v == null ? "" : switch (v) {
+                    case COMMENT -> MSG.get("review.verdict.comment");
+                    case APPROVE -> MSG.get("review.verdict.approve");
+                    case REQUEST_CHANGES -> MSG.get("review.verdict.changes");
+                };
+            }
+
+            @Override
+            public ReviewVerdict fromString(String s) {
+                return null;
+            }
+        });
+        Button post = Ui.primary(MSG.get("review.post"));
+        post.disableProperty().bind(review.running().or(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> review.draft().get().isBlank() && verdict.getValue() != ReviewVerdict.APPROVE,
+                review.draft(), verdict.valueProperty())));
+        Label posted = Ui.wrap(Ui.caption(""));
+        post.setOnAction(e -> post(post, posted, review, number, verdict.getValue()));
+        HBox postRow = new HBox(8, posted, Ui.hspacer(), verdict, post);
+        postRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(posted, Priority.ALWAYS);
+
+        Label hint = Ui.wrap(Ui.caption(agent == null ? MSG.get("review.no.agent") : MSG.get("review.hint")));
+        VBox box = new VBox(10, hint, agentRow, status, text, postRow);
+        box.setPadding(new Insets(10, 0, 0, 0));
+        return box;
+    }
+
+    private void post(Button post, Label posted, Review review, int number, ReviewVerdict verdict) {
+        String where = repo.ref().path() + " " + sign() + number;
+        if (!Dialogs.confirm(post, MSG.get("review.post.title"), MSG.get("review.post.confirm", where, repo.host().host()),
+                MSG.get("review.post"), false)) {
+            return;
+        }
+        String body = review.draft().get();
+        post.disableProperty().unbind();
+        post.setDisable(true);
+        posted.getStyleClass().remove(Styles.TEXT_DANGER);
+        posted.setText(MSG.get("review.posting"));
+        page.run(() -> {
+            repo.host().review(repo.ref().path(), number, verdict, body);
+            return null;
+        }, done -> {
+            review.draft().set("");
+            review.status().set(MSG.get("review.posted"));
+            openTab = null;
+            pane.reload();
+            ChangeRequest chosen = shown == null ? null : shown.request();
+            show(chosen);
+        }, ex -> {
+            post.setDisable(false);
+            posted.setText(Views.problem(repo.host().name(), ex));
+            posted.getStyleClass().add(Styles.TEXT_DANGER);
+        });
+    }
+}

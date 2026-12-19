@@ -47,7 +47,7 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
   `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`, `bscode-net-api`,
   `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`, `bscode-ui-markdown`, `bscode-diff`,
-  `bscode-ui-diff`, `bscode-git-api`/`bscode-git`, `bscode-jira-api`.
+  `bscode-ui-diff`, `bscode-git-api`/`bscode-git`, `bscode-jira-api`, `bscode-rest`, `bscode-forge-api`.
 - **Going online.** Build HTTP clients from the `NetworkService` (`bscode-net-api`), never
   `HttpClient.newBuilder()` alone: `newHttpClient()`, or `configure(builder)` for a builder an SDK made;
   other client libraries (OkHttp…) take `proxySelector()`, `sslContext()`/`trustManager()`,
@@ -58,6 +58,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   with the new settings. For hand-written HTTP APIs use `dev.bscode.net.http`: `Retries.send` with a
   `RetryPolicy` (only before a stream starts), `ServerSentEvents.read`, and throw `HttpStatusException`
   for error statuses (401/403 then show as "sign-in failed").
+- **REST services with tokens** (Jira, GitHub, GitLab pages) use `bscode-rest`: `RestClient` (GET retried,
+  POST never; 401 forgets a cached sign-in via `CachedAuth`; 400/404/409/422 don't mark the connection
+  failed; `encode()` for path segments), `RestConnection` (status, `whoAmI` for "signed in as"), and
+  `FactoryConfigs` to borrow another bundle's settings (an integration's token) through ConfigAdmin.
+  No sign-in set up = `MissingSignInException` (`dev.bscode.net.http`), shown as its own text.
 - **Connections.** A component that holds a configured endpoint (model server, MCP server, GitLab…) also
   registers a `Connection` (`bscode-connection-api`): `status()` is cheap and never blocks (keep it
   current from real calls), `check()` tests now (blocks), `resourcesTitle()` + `status().resources()`
@@ -313,6 +318,12 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     sending, errors in Jira's words, a bad search not marking the connection failed), the sign-in chosen
     (own token, borrowed from an Atlassian integration with an API token, never for Data Center).
     `bscode-ui-tasks`: status colors, meta line, error texts.
+  - `bscode-rest`: retries (GET only), auth caching and refusal, which statuses mark the connection.
+    `bscode-forge`: a `FakeServer` playing GitHub (and Enterprise's `/api/v3`) and GitLab: lists, details
+    with reviews/notes merged by date, paged files, GitLab's `/diffs` falling back to `/changes`, reviews
+    posted (GitLab: note, then approve), repository paths checked before sending, tokens borrowed from
+    an integration only for the same host. `bscode-ui-repository`: the review prompt (cut by whole
+    files, the rest named), which host serves a remote.
   - `bscode-ui-markdown`: inline styles, links and pictures, block structure (the screenshot's answer,
     code, tables, task lists), block keys while text streams in, copied text (list markers, table
     tabs), word boundaries. The JavaFX rendering itself is checked by hand.
@@ -377,5 +388,10 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    configuration, REST v3 for Cloud with Atlassian documents converted to Markdown, v2 for Data Center;
    Cloud borrows the Atlassian integration's email + API token when it has none), `bscode-ui-tasks`:
    the issues a JQL search finds, details, status changes, comments). Tested against fakes only.
-10. GitLab/GitHub pages for the project's repository (merge requests, branches, issues) and PR review.
+10. ~~Repository page~~ (done 2026-12-19: `bscode-forge-api` (`CodeHost`), `bscode-forge` (GitHub and
+   GitHub Enterprise, GitLab; REST with a token of their own or borrowed from the GitHub/GitLab
+   integration), `bscode-ui-repository`: the project's pull/merge requests with conversation, a diff view
+   and a review the agent drafts in Plan mode and the user edits and posts (comment, approve, request
+   changes); branches; issues. The chat's git badge opens it). Tested against fakes only.
+   Not yet: inline (per-line) review comments, merging, creating issues or pull requests.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).

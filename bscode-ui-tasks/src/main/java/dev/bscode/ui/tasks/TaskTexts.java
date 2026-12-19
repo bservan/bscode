@@ -10,7 +10,7 @@ import java.util.Locale;
 
 import dev.bscode.i18n.Messages;
 import dev.bscode.jira.JiraIssue;
-import dev.bscode.jira.MissingSignInException;
+import dev.bscode.net.http.MissingSignInException;
 import dev.bscode.jira.StatusCategory;
 import dev.bscode.net.http.HttpStatusException;
 import dev.bscode.ui.kit.Ui.Tone;

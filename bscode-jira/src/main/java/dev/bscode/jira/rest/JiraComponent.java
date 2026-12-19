@@ -5,9 +5,7 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.net.URI;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Dictionary;
 import java.util.Hashtable;
 import java.util.List;
@@ -16,9 +14,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.osgi.framework.BundleContext;
-import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.framework.ServiceRegistration;
-import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -35,7 +31,12 @@ import dev.bscode.connection.Connection;
 import dev.bscode.connection.SettingsRef;
 import dev.bscode.i18n.Messages;
 import dev.bscode.jira.JiraSite;
+import dev.bscode.net.http.MissingSignInException;
 import dev.bscode.net.NetworkService;
+import dev.bscode.rest.CachedAuth;
+import dev.bscode.rest.FactoryConfigs;
+import dev.bscode.rest.RestClient;
+import dev.bscode.rest.RestConnection;
 
 /**
  * One configured Jira site: registers it as a {@link JiraSite} and a {@link Connection} while it is
@@ -96,13 +97,19 @@ public class JiraComponent {
         }
         boolean cloud = !JiraConfig.DATA_CENTER.equals(config.deployment());
         Optional<SettingsRef> settings = SettingsRef.ofFactoryInstance(JiraConfig.PID, properties);
-        JiraConnection connection = new JiraConnection(config.name(), base, cloud, settings);
-        Auth auth = new Auth(cloud, config.email(), config.token());
-        JiraClient client = new JiraClient(base, network.newHttpClient().build(), network,
-                Duration.ofSeconds(Math.max(1, config.timeoutSeconds())), auth, connection,
-                cloud ? MSG.get("jira.no.token") : MSG.get("jira.no.token.dc"));
+        RestConnection connection = new RestConnection("jira:" + config.name(), config.name(),
+                () -> cloud ? MSG.get("jira.type.cloud") : MSG.get("jira.type.dc"), base.toString(), settings,
+                who -> MSG.get("jira.signed.in", who));
+        String missing = cloud ? MSG.get("jira.no.token") : MSG.get("jira.no.token.dc");
+        RestClient client = RestClient.builder(base, network)
+                .timeout(Duration.ofSeconds(Math.max(1, config.timeoutSeconds())))
+                .auth(new CachedAuth(AUTH_CACHE, () -> header(cloud, config.email(), config.token())))
+                .listener(connection)
+                .missingAuth(() -> new MissingSignInException(missing))
+                .errors(JiraRest::errorOf)
+                .build();
         JiraRest site = new JiraRest(config.name(), config.name(), base, cloud, config.jql(), client);
-        connection.attach(site);
+        connection.whoAmI(site::myself);
         Dictionary<String, Object> props = new Hashtable<>();
         props.put("name", config.name());
         settings.map(SettingsRef::config).ifPresent(c -> props.put(JiraSite.SETTINGS_CONFIG, c));
@@ -122,64 +129,14 @@ public class JiraComponent {
         registrations.clear();
     }
 
-    /** The site's sign-in: chosen and read when needed, kept for a while, read again after a 401. */
-    private final class Auth implements JiraClient.Auth {
-        private final boolean cloud;
-        private final String email;
-        private final String token;
-        private String header;
-        private Instant read;
+    /** The Authorization header: the site's own sign-in, else one borrowed (Cloud); null when there is none. */
+    private String header(boolean cloud, String email, String token) throws IOException {
+        List<Map<String, Object>> lenders = cloud && (token == null || token.isBlank()) ? atlassianConfigs() : List.of();
+        Optional<Credentials> chosen = Credentials.choose(cloud, email, token, lenders);
+        return chosen.isEmpty() ? null : chosen.get().header(secretStore.get());
+    }
 
-        Auth(boolean cloud, String email, String token) {
-            this.cloud = cloud;
-            this.email = email;
-            this.token = token;
-        }
-
-        @Override
-        public synchronized String header() throws IOException {
-            if (header != null && read.plus(AUTH_CACHE).isAfter(Instant.now())) {
-                return header;
-            }
-            Optional<Credentials> chosen = Credentials.choose(cloud, email, token, atlassianConfigs());
-            header = chosen.isEmpty() ? null : chosen.get().header(secretStore.get());
-            read = Instant.now();
-            return header;
-        }
-
-        @Override
-        public synchronized void refused() {
-            header = null;
-        }
-
-        private List<Map<String, Object>> atlassianConfigs() {
-            ConfigurationAdmin admin = configAdmin.get();
-            if (!cloud || admin == null || (token != null && !token.isBlank())) {
-                return List.of();
-            }
-            try {
-                Configuration[] found = admin.listConfigurations(
-                        "(service.factoryPid=" + Credentials.ATLASSIAN_PID + ")");
-                List<Map<String, Object>> list = new ArrayList<>();
-                if (found != null) {
-                    for (Configuration c : found) {
-                        Dictionary<String, Object> d = c.getProperties();
-                        if (d != null) {
-                            Map<String, Object> m = new java.util.HashMap<>();
-                            for (String k : Collections.list(d.keys())) {
-                                m.put(k, d.get(k));
-                            }
-                            list.add(m);
-                        }
-                    }
-                }
-                list.sort(java.util.Comparator.comparing(m -> String.valueOf(m.get("name"))));
-                LOG.log(Level.DEBUG, "Atlassian integrations to borrow a sign-in from: {0}", list.size());
-                return list;
-            } catch (IOException | InvalidSyntaxException e) {
-                LOG.log(Level.DEBUG, "Can't list the Atlassian integrations", e);
-                return List.of();
-            }
-        }
+    private List<Map<String, Object>> atlassianConfigs() {
+        return FactoryConfigs.list(configAdmin.get(), Credentials.ATLASSIAN_PID);
     }
 }

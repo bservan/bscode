@@ -15,7 +15,7 @@
 
   <properties>
     <app.dir>${project.build.directory}/bscode</app.dir>
-    <plugin.artifacts>bscode-provider-openai,bscode-tools-workspace,bscode-tools-workspace-i18n,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n,bscode-provider-xai,bscode-provider-xai-i18n,bscode-provider-deepseek,bscode-provider-deepseek-i18n,bscode-provider-qwen,bscode-provider-qwen-i18n,bscode-provider-gemini,bscode-provider-gemini-i18n,bscode-provider-anthropic,bscode-provider-anthropic-i18n,bscode-integration-github,bscode-integration-github-i18n,bscode-integration-gitlab,bscode-integration-gitlab-i18n,bscode-integration-atlassian,bscode-integration-atlassian-i18n,bscode-jira,bscode-jira-i18n,bscode-ui-tasks,bscode-ui-tasks-i18n</plugin.artifacts>
+    <plugin.artifacts>bscode-provider-openai,bscode-tools-workspace,bscode-tools-workspace-i18n,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n,bscode-provider-xai,bscode-provider-xai-i18n,bscode-provider-deepseek,bscode-provider-deepseek-i18n,bscode-provider-qwen,bscode-provider-qwen-i18n,bscode-provider-gemini,bscode-provider-gemini-i18n,bscode-provider-anthropic,bscode-provider-anthropic-i18n,bscode-integration-github,bscode-integration-github-i18n,bscode-integration-gitlab,bscode-integration-gitlab-i18n,bscode-integration-atlassian,bscode-integration-atlassian-i18n,bscode-jira,bscode-jira-i18n,bscode-ui-tasks,bscode-ui-tasks-i18n,bscode-forge,bscode-forge-i18n,bscode-ui-repository,bscode-ui-repository-i18n</plugin.artifacts>
     <launcher.artifacts>bscode-launcher,org.apache.felix.framework</launcher.artifacts>
   </properties>
 
@@ -68,11 +68,17 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-store</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-rest</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-tasks</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-tasks-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-repository</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-repository-i18n</artifactId></dependency>
     <!-- MCP SDK with Reactor and JSpecify as bundles. slf4j-api is left out: bscode-logging exports it. -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><exclusions><exclusion><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId></dependency>
