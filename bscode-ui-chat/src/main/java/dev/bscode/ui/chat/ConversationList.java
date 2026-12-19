@@ -35,6 +35,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Priority;
+import javafx.geometry.Pos;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.Subscription;
 
@@ -71,7 +73,8 @@ final class ConversationList {
     private String failure;
     private volatile boolean disposed;
 
-    ConversationList(ChatPage page, Consumer<ConversationSummary> onOpen, Consumer<String> onDeleted) {
+    /** @param onHide the panel's close button was pressed */
+    ConversationList(ChatPage page, Consumer<ConversationSummary> onOpen, Consumer<String> onDeleted, Runnable onHide) {
         this.page = page;
         this.onOpen = onOpen;
         this.onDeleted = onDeleted;
@@ -102,7 +105,14 @@ final class ConversationList {
         status.getStyleClass().add(Styles.TEXT_DANGER);
         show(status, false);
 
-        root = new VBox(10, Texts.bind(Ui.heading(""), MSG, "chat.history.title"), list, more, status);
+        Button hide = Ui.iconButton(Icons.CLOSE, "");
+        hide.setTooltip(Texts.tooltip(MSG, "chat.history.hide"));
+        hide.accessibleTextProperty().bind(Texts.text(MSG, "chat.history.hide"));
+        hide.setOnAction(e -> onHide.run());
+        hide.setFocusTraversable(false); // the first control of the page: a stray Enter must not close it (Ctrl+B does)
+        HBox header = new HBox(8, Texts.bind(Ui.heading(""), MSG, "chat.history.title"), Ui.hspacer(), hide);
+        header.setAlignment(Pos.CENTER_LEFT);
+        root = new VBox(10, header, list, more, status);
         root.getStyleClass().add("bs-subnav");
         root.setPrefWidth(250);
         root.setMinWidth(200);

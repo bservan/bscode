@@ -112,6 +112,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   host has none. Clicking the chat's git badge opens it (`bscode-forge-api`, `bscode-forge`,
   `bscode-ui-repository`, on the new REST library `bscode-rest`, which the Jira plugin now uses too).
 - Tab panes follow the theme (an accent line under the chosen tab).
+- The main window's navigation is a narrow bar of page icons (their names in tooltips, the page shown
+  marked by an accent line), with the light/dark switch at the bottom: the pages get the room the
+  labelled sidebar took. The chat's Conversations panel can be closed (its × button, the panel button
+  in the chat's top bar, or Ctrl+B / Cmd+B).
 - Diff view (`bscode-ui-diff`, on the `bscode-diff` library): line numbers, added and removed lines,
   hunks, several files, in the theme's colors; the context menu copies the diff.
 - Integrations with GitHub, GitLab and Atlassian Cloud (Jira, Confluence) through their MCP servers,

@@ -23,6 +23,8 @@ public final class Icons {
     public static final String KEY = "key";
     public static final String LINK = "link";
     public static final String MOON = "moon";
+    /** A window with a side panel: shows or hides one. */
+    public static final String PANEL = "panel";
     public static final String PLUGIN = "plugin";
     public static final String REFRESH = "refresh";
     public static final String SEND = "send";
@@ -59,6 +61,8 @@ public final class Icons {
                     + "0 5-2.24 5-5s-2.24-5-5-5z"),
             Map.entry(MOON, "M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 "
                     + "2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"),
+            // A frame with a divider: the left pane and the rest are holes (wound the other way).
+            Map.entry(PANEL, "M3 3h18v18H3zM5 5v14h3V5zM10 5v14h9V5z"),
             Map.entry(PLUGIN, "M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 "
                     + "0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 "
                     + "2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 "

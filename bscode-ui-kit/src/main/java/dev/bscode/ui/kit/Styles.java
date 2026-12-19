@@ -26,6 +26,9 @@ public final class Styles {
     public static final String CARD = "bs-card";
     public static final String SIDEBAR = "bs-sidebar";
     public static final String NAV_ITEM = "bs-nav-item";
+    /** The narrow bar of page icons, and its buttons. */
+    public static final String ACTIVITY_BAR = "bs-activity-bar";
+    public static final String ACTIVITY_ITEM = "bs-activity-item";
     public static final String TOPBAR = "bs-topbar";
 
     // badges

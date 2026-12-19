@@ -330,6 +330,39 @@
 .toggle-button.bs-nav-item:selected .bs-icon { -fx-background-color: -bs-accent; }
 .toggle-button.bs-nav-item:focused { -fx-border-color: -bs-accent-soft; -fx-border-width: 1; -fx-border-radius: 8; }
 
+/* The narrow bar of page icons at the window's left (like an editor's activity bar). */
+.bs-activity-bar {
+    -fx-background-color: -bs-sidebar;
+    -fx-border-color: transparent -bs-border transparent transparent;
+    -fx-padding: 10 0 10 0;
+    -fx-spacing: 4;
+    -fx-alignment: top-center;
+}
+.bs-activity-bar .bs-brand-mark { -fx-background-radius: 8; }
+.bs-activity-item {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 2;
+    -fx-padding: 0;
+    -fx-min-width: 48; -fx-pref-width: 48; -fx-max-width: 48;
+    -fx-min-height: 44; -fx-pref-height: 44; -fx-max-height: 44;
+    -fx-alignment: center;
+    -fx-content-display: graphic-only;
+    -fx-cursor: hand;
+}
+.bs-activity-item .bs-icon { -fx-background-color: -bs-text-muted; }
+.bs-activity-item:hover .bs-icon { -fx-background-color: -bs-text; }
+/* Focus is a background only: the line at the left edge marks the page shown. */
+.bs-activity-item:focused { -fx-background-color: -bs-surface-2; -fx-border-color: transparent; }
+.bs-activity-item:selected,
+.bs-activity-item:selected:focused { -fx-border-color: transparent transparent transparent -bs-accent; }
+.bs-activity-item:selected .bs-icon { -fx-background-color: -bs-accent; }
+
+/* An icon button that switches something on (a panel shown): its icon in the accent while on. */
+.button:on .bs-icon { -fx-background-color: -bs-accent; }
+
 /* A page's own navigation column, e.g. the settings sections. */
 .bs-subnav {
     -fx-background-color: -bs-bg;

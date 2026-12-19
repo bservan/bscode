@@ -37,18 +37,20 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
+import javafx.util.Duration;
+import javafx.scene.layout.Region;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.Subscription;
 
 /**
- * The main window: a sidebar with every {@link UiContribution} page, and the page area.
+ * The main window: a narrow bar with an icon for every {@link UiContribution} page (its title in a
+ * tooltip), and the page area.
  * Pages are added and removed as plugins come and go.
  */
 @Component(immediate = true)
@@ -208,22 +210,20 @@ public class ShellComponent {
         if (!active) {
             return;
         }
-        nav = new VBox(2);
+        nav = new VBox(4);
+        nav.setAlignment(Pos.TOP_CENTER);
 
         content = new StackPane();
         content.getStyleClass().add("bs-content");
 
-        themeToggle = Ui.ghost("");
-        themeToggle.setMaxWidth(Double.MAX_VALUE);
-        themeToggle.setAlignment(Pos.CENTER_LEFT);
-        themeToggle.setGraphicTextGap(11);
+        themeToggle = new Button();
+        themeToggle.getStyleClass().add(Styles.ACTIVITY_ITEM);
         themeToggle.setOnAction(e -> toggleTheme());
         updateThemeToggle();
 
-        VBox sidebar = new VBox(4, brand(), nav, Ui.vspacer(), themeToggle);
-        sidebar.getStyleClass().add(Styles.SIDEBAR);
-        sidebar.setPrefWidth(220);
-        sidebar.setMinWidth(220);
+        VBox sidebar = new VBox(brand(), nav, Ui.vspacer(), themeToggle);
+        sidebar.getStyleClass().add(Styles.ACTIVITY_BAR);
+        sidebar.setMinWidth(Region.USE_PREF_SIZE);
 
         BorderPane root = new BorderPane(content);
         root.setLeft(sidebar);
@@ -243,16 +243,13 @@ public class ShellComponent {
     }
 
     private static Node brand() {
-        StackPane mark = new StackPane(Icons.icon(Icons.SPARKLE, 18));
+        StackPane mark = new StackPane(Icons.icon(Icons.SPARKLE, 16));
         mark.getStyleClass().add("bs-brand-mark");
-        mark.setMinSize(32, 32);
-        mark.setMaxSize(32, 32);
-        Label name = new Label("bscode");
-        name.getStyleClass().add("bs-brand-name");
-        HBox brand = new HBox(10, mark, name);
-        brand.setAlignment(Pos.CENTER_LEFT);
-        brand.setPadding(new Insets(0, 6, 18, 6));
-        return brand;
+        mark.setMinSize(30, 30);
+        mark.setMaxSize(30, 30);
+        Tooltip.install(mark, new Tooltip("bscode"));
+        VBox.setMargin(mark, new Insets(0, 0, 10, 0));
+        return mark;
     }
 
     private void updateThemeToggle() {
@@ -264,8 +261,10 @@ public class ShellComponent {
         themeToggle.setManaged(service != null);
         if (service != null) {
             boolean dark = service.current().dark();
-            themeToggle.setText(dark ? MSG.get("shell.mode.light") : MSG.get("shell.mode.dark"));
-            themeToggle.setGraphic(Icons.icon(dark ? Icons.SUN : Icons.MOON, 18));
+            String text = dark ? MSG.get("shell.mode.light") : MSG.get("shell.mode.dark");
+            themeToggle.setText(text); // read by screen readers; only the icon is drawn
+            themeToggle.setTooltip(tooltip(text));
+            themeToggle.setGraphic(Icons.icon(dark ? Icons.SUN : Icons.MOON, 20));
         }
     }
 
@@ -287,10 +286,11 @@ public class ShellComponent {
         List<UiContribution> sorted = new ArrayList<>(contributions);
         sorted.sort(Comparator.comparingInt(UiContribution::order).thenComparing(UiContribution::title));
         for (UiContribution c : sorted) {
-            ToggleButton button = new ToggleButton(c.title());
-            button.getStyleClass().add(Styles.NAV_ITEM);
+            ToggleButton button = new ToggleButton(c.title()); // the title is the tooltip; only the icon is drawn
+            button.getStyleClass().add(Styles.ACTIVITY_ITEM);
             button.setToggleGroup(navGroup);
-            button.setMaxWidth(Double.MAX_VALUE);
+            button.setTooltip(tooltip(c.title()));
+            button.setMnemonicParsing(false);
             try {
                 Node icon = c.createIcon();
                 if (icon != null) {
@@ -320,6 +320,13 @@ public class ShellComponent {
         } else {
             navButtons.get(selected).setSelected(true);
         }
+    }
+
+    /** Shown at once beside the bar, where the titles used to be. */
+    private static Tooltip tooltip(String text) {
+        Tooltip tip = new Tooltip(text);
+        tip.setShowDelay(Duration.millis(300));
+        return tip;
     }
 
     private void show(UiContribution contribution) {

@@ -54,6 +54,8 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -101,6 +103,10 @@ final class ChatView {
     private final StackPane emptyState = new StackPane();
     /** The conversation stays as it is when the language changes; the view's own texts follow it. */
     private final Subscription languageSubscription;
+    /** Shows or hides the conversations beside the chat (also the shortcut below). */
+    private final Button historyToggle = Ui.iconButton(Icons.PANEL, "");
+    private static final KeyCombination TOGGLE_HISTORY = new KeyCodeCombination(KeyCode.B, KeyCombination.SHORTCUT_DOWN);
+    private boolean historyShown = true;
     private final TextArea input = new TextArea();
     private final Button sendButton = new Button();
     private final ProjectPicker projectPicker;
@@ -145,7 +151,9 @@ final class ChatView {
         gitBadge = new GitBadge(page);
         Node sparkle = Icons.icon(Icons.SPARKLE, 18);
         sparkle.getStyleClass().add(Styles.ICON_ACCENT);
-        HBox top = new HBox(8, projectPicker.node(), gitBadge.node(), sparkle, modelBox, refresh, status, Ui.hspacer(), newChat);
+        historyToggle.setOnAction(e -> setHistoryShown(!historyShown));
+        historyToggle.setFocusTraversable(false); // the keyboard has the shortcut
+        HBox top = new HBox(8, historyToggle, projectPicker.node(), gitBadge.node(), sparkle, modelBox, refresh, status, Ui.hspacer(), newChat);
         HBox.setMargin(sparkle, new Insets(0, 0, 0, 8));
         newChat.setMinWidth(Region.USE_PREF_SIZE);
         status.setMinWidth(Region.USE_PREF_SIZE);
@@ -208,8 +216,15 @@ final class ChatView {
         chat.setTop(top);
         chat.setCenter(center);
         chat.setBottom(bottom);
-        conversations = new ConversationList(page, this::open, this::deleted);
+        conversations = new ConversationList(page, this::open, this::deleted, () -> setHistoryShown(false));
         root.setLeft(conversations.node());
+        root.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (TOGGLE_HISTORY.match(e)) {
+                e.consume();
+                setHistoryShown(!historyShown);
+            }
+        });
+        updateHistoryToggle();
         root.setCenter(chat);
         updateEmptyState();
         conversations.reload();
@@ -219,8 +234,26 @@ final class ChatView {
             emptyState.getChildren().setAll(buildEmptyState());
             setBusy(currentRun != null);
             refreshModels(); // the status badge is built from counts
+            updateHistoryToggle();
         });
     }
+
+    /** The conversations beside the chat, or more room for the chat. */
+    private void setHistoryShown(boolean shown) {
+        historyShown = shown;
+        root.setLeft(shown ? conversations.node() : null);
+        updateHistoryToggle();
+    }
+
+    private void updateHistoryToggle() {
+        String text = historyShown ? MSG.get("chat.history.hide.key", TOGGLE_HISTORY.getDisplayText())
+                : MSG.get("chat.history.show.key", TOGGLE_HISTORY.getDisplayText());
+        historyToggle.setTooltip(new Tooltip(text));
+        historyToggle.setAccessibleText(text);
+        historyToggle.pseudoClassStateChanged(SHOWN, historyShown);
+    }
+
+    private static final javafx.css.PseudoClass SHOWN = javafx.css.PseudoClass.getPseudoClass("on");
 
     BorderPane root() {
         return root;
