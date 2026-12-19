@@ -140,12 +140,11 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
             if (info == null) {
                 continue;
             }
-            String bundleName = bundle.getHeaders().get("Bundle-Name");
             for (String pid : info.getPids()) {
-                add(sections, info, pid, false, bundleName);
+                add(sections, info, pid, false);
             }
             for (String pid : info.getFactoryPids()) {
-                add(sections, info, pid, true, bundleName);
+                add(sections, info, pid, true);
             }
         }
         Collator collator = Collator.getInstance(I18n.locale()); // e.g. "Ö" next to "O" in Turkish and German
@@ -153,15 +152,14 @@ public class SettingsPage implements UiContribution, ConfigurationListener {
         return sections;
     }
 
-    private static void add(List<ConfigSection> sections, MetaTypeInformation info, String pid, boolean factory,
-            String bundleName) {
+    private static void add(List<ConfigSection> sections, MetaTypeInformation info, String pid, boolean factory) {
         if (!pid.startsWith(PID_PREFIX)) {
             return;
         }
         // Felix Metatype reads OSGI-INF/l10n/bundle_<language>.properties, from the bundle or its -i18n fragment.
         ObjectClassDefinition ocd = info.getObjectClassDefinition(pid, I18n.locale().toString());
         if (ocd != null) {
-            sections.add(new ConfigSection(pid, factory, ocd, bundleName));
+            sections.add(new ConfigSection(pid, factory, ocd));
         }
     }
 

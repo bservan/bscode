@@ -116,6 +116,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   marked by an accent line), with the light/dark switch at the bottom: the pages get the room the
   labelled sidebar took. The chat's Conversations panel can be closed (its × button, the panel button
   in the chat's top bar, or Ctrl+B / Cmd+B).
+- Settings no longer shows which plugin (bundle) an entry comes from; the GitHub, GitLab and Atlassian
+  integrations' entries are named "… (agent tools)" to tell them apart from the repository pages' accounts.
 - Diff view (`bscode-ui-diff`, on the `bscode-diff` library): line numbers, added and removed lines,
   hunks, several files, in the theme's colors; the context menu copies the diff.
 - Integrations with GitHub, GitLab and Atlassian Cloud (Jira, Confluence) through their MCP servers,

@@ -7,7 +7,7 @@ import org.osgi.service.metatype.ObjectClassDefinition;
  *
  * @param factory true when the user can create several instances (e.g. several model servers)
  */
-record ConfigSection(String pid, boolean factory, ObjectClassDefinition ocd, String bundleName) {
+record ConfigSection(String pid, boolean factory, ObjectClassDefinition ocd) {
 
     @Override
     public String toString() {
