@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- bscode is licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). Installers carry the
+  licenses and notices of everything they ship (`THIRD-PARTY-NOTICES.md` and `third-party/`, made by
+  `dev/third_party.py` from `dev/packaging/third-party.json`, which every third-party jar must be in);
+  the bundled Java runtime keeps its own `legal/` folder.
 - A desktop and window icon and an animated startup screen that closes when the main window opens.
 
 - Files page with a project tree, new files and folders, tabbed UTF-8 editing, find next,

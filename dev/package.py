@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import tempfile
 
+import third_party
+
 # The JDK modules the app needs. jdeps finds the first line; the second is loaded at run time, out of its
 # sight: locale data for the translations, elliptic-curve TLS, more charsets, zip file systems, JNDI, socket
 # options. Missing one fails only when it's used, so check the app (chat, settings, a TLS server) after a change.
@@ -94,6 +96,10 @@ def main():
                         "--strip-debug", "--no-header-files", "--no-man-pages",
                         "--exclude-files=" + EXCLUDED_FILES, "--output", str(runtime)], check=True)
         command += ["--runtime-image", str(runtime)]
+        # bscode's license and the licenses of everything it ships (fails on a jar not checked yet).
+        for name in ("LICENSE", "NOTICE"):
+            shutil.copy2(ROOT / name, payload / name)
+        third_party.collect(payload, runtime)
         subprocess.run(command + (["--verbose"] if args.verbose else []), check=True)
     print(f"Created {args.type} in {args.dest.resolve()}")
 

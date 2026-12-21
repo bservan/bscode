@@ -165,3 +165,9 @@ every MCP tool call needs approval; you can let tools the server marks read-only
 Light, Dark, Nord, Solarized Light, High Contrast, or System (follows the OS light/dark setting),
 plus an accent color and a text size: Settings → Appearance, or the toggle at the bottom of the sidebar.
 Plugins can add themes by registering a `dev.bscode.ui.kit.theme.Theme` service.
+
+## License
+
+bscode is licensed under the [Apache License, Version 2.0](LICENSE). Installers also contain third-party
+software (libraries, JavaFX and an OpenJDK runtime) under their own licenses; each installer lists them in
+`THIRD-PARTY-NOTICES.md`.
