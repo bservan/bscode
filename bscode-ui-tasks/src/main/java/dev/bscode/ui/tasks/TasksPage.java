@@ -1,6 +1,9 @@
 package dev.bscode.ui.tasks;
 
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.text.Collator;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -24,9 +27,11 @@ import org.osgi.service.component.annotations.ReferencePolicyOption;
 import dev.bscode.api.ui.Navigator;
 import dev.bscode.api.ui.Pages;
 import dev.bscode.api.ui.UiContribution;
+import dev.bscode.data.Databases;
 import dev.bscode.i18n.I18n;
 import dev.bscode.i18n.Messages;
 import dev.bscode.jira.JiraSite;
+import dev.bscode.ui.kit.Errors;
 import dev.bscode.ui.kit.Fx;
 import dev.bscode.ui.kit.Icons;
 import javafx.scene.Node;
@@ -38,6 +43,7 @@ import javafx.scene.Node;
 @Component(service = UiContribution.class)
 public class TasksPage implements UiContribution {
 
+    private static final Logger LOG = System.getLogger(TasksPage.class.getName());
     private static final Messages MSG = Messages.of(TasksPage.class);
     /** The Jira plugin's settings (factory PID). */
     static final String JIRA_PID = "dev.bscode.jira";
@@ -46,6 +52,9 @@ public class TasksPage implements UiContribution {
     /** Each site's configuration name, when it published one. */
     private final Map<JiraSite, String> configs = new java.util.concurrent.ConcurrentHashMap<>();
     private final AtomicReference<Navigator> navigator = new AtomicReference<>();
+    /** Queries saved in bscode; null while the data layer is missing. */
+    private final AtomicReference<SavedQueries> saved = new AtomicReference<>();
+    private volatile Databases databases;
     private volatile ExecutorService work;
     private volatile TasksView view;
 
@@ -76,6 +85,35 @@ public class TasksPage implements UiContribution {
         navigator.compareAndSet(n, null);
     }
 
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC,
+            policyOption = ReferencePolicyOption.GREEDY)
+    void setDatabases(Databases d) {
+        databases = d;
+        SavedQueries old;
+        try {
+            old = saved.getAndSet(new SavedQueries(d, Clock.systemUTC()));
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, MSG.get("tasks.log.saved.unavailable", Errors.describe(e)));
+            old = saved.getAndSet(null);
+        }
+        if (old != null) {
+            old.close();
+        }
+        changedSaved();
+    }
+
+    void unsetDatabases(Databases d) {
+        if (databases != d) {
+            return;
+        }
+        databases = null;
+        SavedQueries old = saved.getAndSet(null);
+        if (old != null) {
+            old.close();
+        }
+        changedSaved();
+    }
+
     @Activate
     void activate() {
         work = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("bscode-tasks-", 0).factory());
@@ -88,9 +126,20 @@ public class TasksPage implements UiContribution {
         if (e != null) {
             e.shutdownNow(); // calls to servers: interrupt, don't wait
         }
+        SavedQueries s = saved.getAndSet(null);
+        if (s != null) {
+            s.close();
+        }
         TasksView v = view;
         if (v != null) {
             Fx.runAndWait(v::dispose);
+        }
+    }
+
+    private void changedSaved() {
+        TasksView v = view;
+        if (v != null) {
+            Fx.run(v::savedChanged);
         }
     }
 
@@ -124,6 +173,11 @@ public class TasksPage implements UiContribution {
         } else {
             n.open(Pages.SETTINGS, Map.of(Pages.PID, JIRA_PID, Pages.CONFIG, config));
         }
+    }
+
+    /** Queries saved in bscode, when the data layer is there. Its calls block: run them with {@link #run}. */
+    java.util.Optional<SavedQueries> savedQueries() {
+        return java.util.Optional.ofNullable(saved.get());
     }
 
     boolean canOpenSettings() {

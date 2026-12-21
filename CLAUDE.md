@@ -324,7 +324,10 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     details, Atlassian documents both ways, transitions never retried, comments, bad keys refused before
     sending, errors in Jira's words, a bad search not marking the connection failed), the sign-in chosen
     (own token, borrowed from an Atlassian integration with an API token, never for Data Center).
-    `bscode-ui-tasks`: status colors, meta line, error texts.
+    `bscode-ui-tasks`: status colors, meta line, error texts, JQL completion (what fits where: fields,
+    a field's operators, values, keywords, `ORDER BY`/`DESC` only at the top level), the project put in
+    front of a query, saved queries on the real SQLite stack. Jira: projects (Cloud paged), starred
+    filters, the JQL reference, value suggestions without their markup.
   - `bscode-rest`: retries (GET only), auth caching and refusal, which statuses mark the connection.
     `bscode-forge`: a `FakeServer` playing GitHub (and Enterprise's `/api/v3`) and GitLab: lists, details
     with reviews/notes merged by date, paged files, GitLab's `/diffs` falling back to `/changes`, reviews
@@ -398,6 +401,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    configuration, REST v3 for Cloud with Atlassian documents converted to Markdown, v2 for Data Center;
    Cloud borrows the Atlassian integration's email + API token when it has none), `bscode-ui-tasks`:
    the issues a JQL search finds, details, status changes, comments). Tested against fakes only.
+   Project picker, built-in / starred-in-Jira / saved queries (`jira-queries` database), JQL completion
+   from Jira's `jql/autocompletedata` (done 2026-12-22; checked by hand against a fake Jira only).
 10. ~~Repository page~~ (done 2026-12-19: `bscode-forge-api` (`CodeHost`), `bscode-forge` (GitHub and
    GitHub Enterprise, GitLab; REST with a token of their own or borrowed from the GitHub/GitLab
    integration), `bscode-ui-repository`: the project's pull/merge requests with conversation, a diff view

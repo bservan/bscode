@@ -25,7 +25,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.bscode.connection.ConnectionStatus;
+import dev.bscode.jira.JiraFilter;
 import dev.bscode.jira.JiraIssue;
+import dev.bscode.jira.JiraProject;
+import dev.bscode.jira.JqlReference;
+import dev.bscode.jira.JqlSuggestion;
 import dev.bscode.jira.JiraIssueDetails;
 import dev.bscode.net.http.MissingSignInException;
 import dev.bscode.jira.StatusCategory;
@@ -92,6 +96,74 @@ class JiraRestTest {
             q.put(kv[0], URLDecoder.decode(kv[1], StandardCharsets.UTF_8));
         }
         return q;
+    }
+
+    @Test
+    void cloudProjectsArePagedAndSortedByName() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, 200, r.query().contains("startAt=0")
+                ? "{\"values\":[{\"key\":\"WEB\",\"name\":\"website\"},{\"key\":\"APP\",\"name\":\"Mobile app\"}],\"isLast\":false}"
+                : "{\"values\":[{\"key\":\"OPS\",\"name\":\"Operations\"},{\"name\":\"no key\"}],\"isLast\":true}"));
+        List<JiraProject> projects = site(true).projects();
+        assertEquals(List.of(new JiraProject("APP", "Mobile app"), new JiraProject("OPS", "Operations"),
+                new JiraProject("WEB", "website")), projects);
+        assertEquals(2, server.received().size());
+        assertEquals("/jira/rest/api/3/project/search", server.last().path());
+        assertEquals("2", query().get("startAt"), "the next page starts after the first");
+    }
+
+    @Test
+    void dataCenterProjectsComeAtOnce() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, 200, "[{\"key\":\"APP\",\"name\":\"App\"}]"));
+        assertEquals(List.of(new JiraProject("APP", "App")), site(false).projects());
+        assertEquals("/jira/rest/api/2/project", server.last().path());
+    }
+
+    @Test
+    void starredFiltersCarryTheirQuery() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, 200, """
+                [{"id":"10001","name":"My bugs","jql":"type = Bug AND assignee = currentUser()"},
+                 {"id":"10002","name":"No query"}]"""));
+        assertEquals(List.of(new JiraFilter("10001", "My bugs", "type = Bug AND assignee = currentUser()")),
+                site(true).favouriteFilters());
+        assertEquals("/jira/rest/api/3/filter/favourite", server.last().path());
+    }
+
+    @Test
+    void jqlReferenceReadsFieldsFunctionsAndReservedWords() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, 200, """
+                {"visibleFieldNames":[
+                  {"value":"status","displayName":"Status","orderable":"true","searchable":"true",
+                   "operators":["=","!=","in","not in","was"],"types":["com.atlassian.jira.issue.status.Status"]},
+                  {"value":"\\"Story Points\\"","displayName":"Story Points - cf[10016]","orderable":"true",
+                   "searchable":"true","operators":["=",">"],"types":["java.lang.Number"]},
+                  {"value":"text","displayName":"Text","orderable":"false","operators":["~"]}],
+                 "visibleFunctionNames":[{"value":"currentUser()","displayName":"currentUser()","types":["com.atlassian.jira.user.ApplicationUser"]},
+                  {"value":"openSprints()","displayName":"openSprints()","isList":"true"}],
+                 "jqlReservedWords":["and","or","order","by"]}"""));
+        JqlReference ref = site(false).jqlReference();
+        assertEquals("/jira/rest/api/2/jql/autocompletedata", server.last().path());
+        assertEquals(List.of("status", "\"Story Points\"", "text"), ref.fields().stream().map(JqlReference.Field::name).toList());
+        JqlReference.Field status = ref.fields().getFirst();
+        assertTrue(status.orderable() && status.searchable(), "Jira's \"true\" strings");
+        assertEquals(List.of("=", "!=", "in", "not in", "was"), status.operators());
+        assertFalse(ref.fields().get(2).orderable());
+        assertTrue(ref.functions().get(1).list());
+        assertFalse(ref.functions().getFirst().list());
+        assertEquals(List.of("and", "or", "order", "by"), ref.reservedWords());
+    }
+
+    @Test
+    void valueSuggestionsLoseTheirMarkup() throws Exception {
+        server.answer((ex, r) -> FakeServer.plain(ex, 200, """
+                {"results":[{"value":"\\"In Progress\\"","displayName":"<b>In</b> Progress"},
+                 {"value":"Invalid","displayName":"<b>In</b>valid &amp; old"}]}"""));
+        List<JqlSuggestion> values = site(true).jqlValues("status", "In");
+        assertEquals("/jira/rest/api/3/jql/autocompletedata/suggestions", server.last().path());
+        assertEquals("status", query().get("fieldName"));
+        assertEquals("In", query().get("fieldValue"));
+        assertEquals(List.of(new JqlSuggestion("\"In Progress\"", "In Progress"), new JqlSuggestion("Invalid", "Invalid & old")),
+                values);
+        assertEquals(List.of(), site(true).jqlValues(" ", "x"), "no field, nothing asked");
     }
 
     @Test

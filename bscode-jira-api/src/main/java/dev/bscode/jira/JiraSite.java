@@ -50,4 +50,22 @@ public interface JiraSite {
 
     /** Adds a comment (plain text; blank lines separate paragraphs). */
     void comment(String key, String text) throws IOException, InterruptedException;
+
+    /** The projects the user can browse, by name. @since 1.1 */
+    List<JiraProject> projects() throws IOException, InterruptedException;
+
+    /** The filters the user starred in Jira. @since 1.1 */
+    List<JiraFilter> favouriteFilters() throws IOException, InterruptedException;
+
+    /** The fields, functions and reserved words of the site's JQL. @since 1.1 */
+    JqlReference jqlReference() throws IOException, InterruptedException;
+
+    /**
+     * Values Jira suggests for a field, for what has been typed of one so far.
+     *
+     * @param field a field's {@link JqlReference.Field#name}
+     * @param typed the start of the value (may be empty)
+     * @since 1.1
+     */
+    List<JqlSuggestion> jqlValues(String field, String typed) throws IOException, InterruptedException;
 }

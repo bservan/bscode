@@ -9,6 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Tasks page: a project picker (the search is limited to that project); a Queries menu with built-in
+  searches (assigned to me, reported, watched, recently updated or created, unassigned, current sprint),
+  the filters starred in Jira, and queries saved in bscode per site (Save…, delete); JQL completion
+  while typing (fields, the field's own operators, keywords such as `DESC` only where they fit,
+  functions of the field's type, and values from Jira), with Ctrl+Space to ask for it.
+  `bscode-jira-api` 1.1: `projects()`, `favouriteFilters()`, `jqlReference()`, `jqlValues()`.
 - bscode is licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). Installers carry the
   licenses and notices of everything they ship (`THIRD-PARTY-NOTICES.md` and `third-party/`, made by
   `dev/third_party.py` from `dev/packaging/third-party.json`, which every third-party jar must be in);

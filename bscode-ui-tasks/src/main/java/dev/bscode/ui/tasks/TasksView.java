@@ -11,18 +11,24 @@ import java.util.Objects;
 import dev.bscode.i18n.I18n;
 import dev.bscode.i18n.Messages;
 import dev.bscode.jira.JiraComment;
+import dev.bscode.jira.JiraFilter;
+import dev.bscode.jira.JiraProject;
+import dev.bscode.jira.JqlReference;
 import dev.bscode.jira.JiraIssue;
 import dev.bscode.jira.JiraIssueDetails;
 import dev.bscode.jira.JiraSite;
 import dev.bscode.jira.JiraTransition;
 import dev.bscode.jira.TextFormat;
 import dev.bscode.process.Browser;
+import dev.bscode.ui.kit.Dialogs;
+import dev.bscode.ui.kit.Errors;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
 import dev.bscode.ui.kit.Texts;
 import dev.bscode.ui.kit.Ui;
 import dev.bscode.ui.kit.Ui.Tone;
 import dev.bscode.ui.markdown.MarkdownView;
+import dev.bscode.ui.tasks.jql.JqlQueries;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -30,6 +36,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -37,6 +44,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -57,7 +65,19 @@ final class TasksView {
     private final TasksPage page;
     private final VBox root;
     private final ComboBox<JiraSite> siteBox = new ComboBox<>();
-    private final TextField query = new TextField();
+    private final JqlField query = new JqlField();
+    /** "All projects" is the one with an empty key. */
+    private final ComboBox<JiraProject> projectBox = new ComboBox<>();
+    private static final JiraProject ALL_PROJECTS = new JiraProject("-", "-");
+    private final MenuButton queries = new MenuButton();
+    /** The chosen site's starred filters; null while loading. */
+    private List<JiraFilter> filters;
+    private String filtersProblem;
+    private List<SavedQueries.Saved> saved = List.of();
+    /** The saved query last run, for the name Save… suggests. */
+    private String lastSavedName;
+    /** Answers about an earlier site are dropped. */
+    private long siteGeneration;
     private final Label status = Ui.wrap(Ui.caption(""));
     private final ListView<JiraIssue> issues = new ListView<>();
     private final VBox details = new VBox(12);
@@ -99,6 +119,8 @@ final class TasksView {
             }
             showNothing();
             query.setText(site == null ? "" : site.defaultJql());
+            lastSavedName = null;
+            loadSite(site);
             search();
         });
         Button refresh = Ui.iconButton(Icons.REFRESH, MSG.get("tasks.refresh"));
@@ -111,19 +133,50 @@ final class TasksView {
         HBox header = new HBox(8, Texts.bind(Ui.title(""), MSG, "tasks.title"), Ui.hspacer(), siteBox, refresh, settings);
         header.setAlignment(Pos.CENTER_LEFT);
 
-        Texts.prompt(query, MSG, "tasks.query.prompt");
-        query.getStyleClass().add(Styles.MONO);
-        query.setOnAction(e -> search());
+        Texts.prompt(query.node(), MSG, "tasks.query.prompt");
+        query.node().setOnAction(e -> search());
+        query.setValues((field, typed, done) -> {
+            JiraSite site = siteBox.getValue();
+            if (site != null) {
+                page.run(() -> site.jqlValues(field, typed), done, e -> LOG.log(Level.DEBUG, "JQL values failed", e));
+            }
+        });
         Button reset = Texts.bind(Ui.ghost(""), MSG, "tasks.query.reset");
         reset.setOnAction(e -> {
             JiraSite site = siteBox.getValue();
             if (site != null) {
+                lastSavedName = null;
                 query.setText(site.defaultJql());
                 search();
             }
         });
-        HBox.setHgrow(query, Priority.ALWAYS);
-        HBox searchRow = new HBox(8, query, reset);
+        projectBox.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(JiraProject p) {
+                return p == null || p == ALL_PROJECTS ? MSG.get("tasks.project.all") : p.name() + " (" + p.key() + ")";
+            }
+
+            @Override
+            public JiraProject fromString(String text) {
+                return null;
+            }
+        });
+        projectBox.setTooltip(Texts.tooltip(MSG, "tasks.project.tooltip"));
+        projectBox.setItems(FXCollections.observableArrayList(ALL_PROJECTS));
+        projectBox.setValue(ALL_PROJECTS);
+        projectBox.setVisibleRowCount(16);
+        projectBox.valueProperty().subscribe((before, now) -> {
+            if (before != null && now != null && before != now) {
+                search();
+            }
+        });
+        Texts.bind(queries, MSG, "tasks.queries");
+        queries.getStyleClass().add(Styles.SECONDARY);
+        queries.setOnShowing(e -> fillQueries());
+        Button save = Texts.bind(Ui.secondary(""), MSG, "tasks.save");
+        save.setOnAction(e -> saveQuery());
+        HBox.setHgrow(query.node(), Priority.ALWAYS);
+        HBox searchRow = new HBox(8, projectBox, queries, query.node(), save, reset);
         searchRow.setAlignment(Pos.CENTER_LEFT);
 
         issues.setCellFactory(list -> new IssueCell());
@@ -167,6 +220,8 @@ final class TasksView {
 
     void dispose() {
         disposed = true;
+        query.hide();
+        siteGeneration++;
         languageSubscription.unsubscribe();
         listGeneration++;
         detailGeneration++;
@@ -186,7 +241,9 @@ final class TasksView {
         boolean none = now.isEmpty();
         empty.setVisible(none);
         split.setVisible(!none);
-        query.setDisable(none);
+        query.node().setDisable(none);
+        projectBox.setDisable(none);
+        queries.setDisable(none);
         if (none) {
             siteBox.setValue(null);
             status.setText("");
@@ -195,12 +252,186 @@ final class TasksView {
         }
     }
 
+    /** A site was chosen: its projects, starred filters, JQL and saved queries, in the background. */
+    private void loadSite(JiraSite site) {
+        long generation = ++siteGeneration;
+        projectBox.setItems(FXCollections.observableArrayList(ALL_PROJECTS));
+        projectBox.setValue(ALL_PROJECTS);
+        query.setReference(JqlReference.EMPTY);
+        filters = null;
+        filtersProblem = null;
+        saved = List.of();
+        if (site == null) {
+            return;
+        }
+        page.run(site::projects, list -> {
+            if (generation == siteGeneration) {
+                List<JiraProject> items = new java.util.ArrayList<>();
+                items.add(ALL_PROJECTS);
+                items.addAll(list);
+                projectBox.setItems(FXCollections.observableArrayList(items));
+                projectBox.setValue(ALL_PROJECTS);
+            }
+        }, e -> LOG.log(Level.DEBUG, "Jira projects failed", e));
+        page.run(site::favouriteFilters, list -> {
+            if (generation == siteGeneration) {
+                filters = list;
+            }
+        }, e -> {
+            if (generation == siteGeneration) {
+                filters = List.of();
+                filtersProblem = TaskTexts.problem(site.name(), e);
+            }
+        });
+        page.run(site::jqlReference, ref -> {
+            if (generation == siteGeneration) {
+                query.setReference(ref);
+            }
+        }, e -> LOG.log(Level.DEBUG, "JQL reference failed", e));
+        loadSaved(site, generation);
+    }
+
+    private void loadSaved(JiraSite site, long generation) {
+        page.savedQueries().ifPresentOrElse(store -> page.run(() -> store.list(site.id()), list -> {
+            if (generation == siteGeneration) {
+                saved = list;
+            }
+        }, e -> LOG.log(Level.DEBUG, "Saved queries failed", e)), () -> saved = List.of());
+    }
+
+    /** The data layer came or went. */
+    void savedChanged() {
+        JiraSite site = siteBox.getValue();
+        if (!disposed && site != null) {
+            loadSaved(site, siteGeneration);
+        }
+    }
+
+    /** The Queries menu: built-in ones, the site's starred filters, the ones saved in bscode. */
+    private void fillQueries() {
+        List<MenuItem> items = new java.util.ArrayList<>();
+        items.add(header(MSG.get("tasks.queries.builtin")));
+        for (BuiltInQueries.Query q : BuiltInQueries.ALL) {
+            items.add(item(MSG.get("tasks.builtin." + q.id()), q.jql(), null));
+        }
+        items.add(new SeparatorMenuItem());
+        items.add(header(MSG.get("tasks.queries.jira")));
+        if (filters == null) {
+            items.add(note(MSG.get("tasks.queries.loading")));
+        } else if (filtersProblem != null) {
+            items.add(note(filtersProblem));
+        } else if (filters.isEmpty()) {
+            items.add(note(MSG.get("tasks.queries.none.jira")));
+        } else {
+            filters.forEach(f -> items.add(item(f.name(), f.jql(), null)));
+        }
+        items.add(new SeparatorMenuItem());
+        items.add(header(MSG.get("tasks.queries.saved")));
+        if (page.savedQueries().isEmpty()) {
+            items.add(note(MSG.get("tasks.queries.unavailable")));
+        } else if (saved.isEmpty()) {
+            items.add(note(MSG.get("tasks.queries.none.saved")));
+        } else {
+            saved.forEach(q -> items.add(savedItem(q)));
+        }
+        queries.getItems().setAll(items);
+    }
+
+    private static MenuItem header(String text) {
+        MenuItem header = new MenuItem(text);
+        header.setDisable(true);
+        header.getStyleClass().add("bs-menu-header");
+        return header;
+    }
+
+    private static MenuItem note(String text) {
+        MenuItem note = new MenuItem(text);
+        note.setDisable(true);
+        return note;
+    }
+
+    private MenuItem item(String name, String jql, String savedName) {
+        MenuItem item = new MenuItem(name);
+        item.setOnAction(e -> use(jql, savedName));
+        return item;
+    }
+
+    /** A saved query with a button that deletes it. */
+    private MenuItem savedItem(SavedQueries.Saved q) {
+        Label name = new Label(q.name());
+        Button delete = Ui.iconButton(Icons.DELETE, MSG.get("tasks.delete"));
+        delete.setTooltip(Texts.tooltip(MSG, "tasks.delete"));
+        delete.setOnAction(e -> {
+            queries.hide();
+            deleteSaved(q);
+        });
+        HBox.setHgrow(name, Priority.ALWAYS);
+        name.setMaxWidth(Double.MAX_VALUE);
+        HBox row = new HBox(12, name, delete);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPrefWidth(240);
+        CustomMenuItem item = new CustomMenuItem(row, true);
+        item.setOnAction(e -> use(q.jql(), q.name()));
+        return item;
+    }
+
+    private void use(String jql, String savedName) {
+        lastSavedName = savedName;
+        query.setText(jql);
+        search();
+    }
+
+    private void saveQuery() {
+        JiraSite site = siteBox.getValue();
+        String jql = query.getText() == null ? "" : query.getText().strip();
+        if (site == null || jql.isEmpty()) {
+            return;
+        }
+        if (page.savedQueries().isEmpty()) {
+            status.setText(MSG.get("tasks.queries.unavailable"));
+            danger(status, true);
+            return;
+        }
+        SavedQueries store = page.savedQueries().get();
+        Dialogs.prompt(root, MSG.get("tasks.save.title"), MSG.get("tasks.save.message"),
+                lastSavedName == null ? "" : lastSavedName).filter(n -> !n.isBlank()).ifPresent(name -> {
+                    long generation = siteGeneration;
+                    page.run(() -> store.save(site.id(), name, jql), done -> {
+                        lastSavedName = done.name();
+                        status.setText(MSG.get("tasks.save.done", done.name()));
+                        danger(status, false);
+                        loadSaved(site, generation);
+                    }, e -> {
+                        status.setText(Errors.describe(e));
+                        danger(status, true);
+                    });
+                });
+    }
+
+    private void deleteSaved(SavedQueries.Saved q) {
+        JiraSite site = siteBox.getValue();
+        if (site == null || page.savedQueries().isEmpty()
+                || !Dialogs.confirm(root, MSG.get("tasks.delete"), MSG.get("tasks.delete.confirm", q.name()),
+                        MSG.get("tasks.delete"), true)) {
+            return;
+        }
+        SavedQueries store = page.savedQueries().get();
+        long generation = siteGeneration;
+        page.run(() -> store.delete(q.id()), done -> loadSaved(site, generation), e -> {
+            status.setText(Errors.describe(e));
+            danger(status, true);
+        });
+    }
+
     private void search() {
         JiraSite site = siteBox.getValue();
         if (site == null || disposed) {
             return;
         }
-        String jql = query.getText() == null || query.getText().isBlank() ? site.defaultJql() : query.getText().strip();
+        String typed = query.getText() == null || query.getText().isBlank() ? site.defaultJql() : query.getText().strip();
+        JiraProject project = projectBox.getValue();
+        String jql = JqlQueries.inProject(typed, project == null || project == ALL_PROJECTS ? null : project.key());
+        query.hide();
         long generation = ++listGeneration;
         String selected = issues.getSelectionModel().getSelectedItem() == null ? null
                 : issues.getSelectionModel().getSelectedItem().key();
