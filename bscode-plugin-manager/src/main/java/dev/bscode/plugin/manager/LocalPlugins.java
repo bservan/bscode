@@ -16,6 +16,7 @@ import dev.bscode.plugin.Plugin;
 /** Owns files, not bundle lifecycle: FileInstall is the single authority for applying changes. */
 final class LocalPlugins {
     private static final Messages MSG = Messages.of(LocalPlugins.class);
+    private static final System.Logger LOG = System.getLogger(LocalPlugins.class.getName());
     private final Path directory;
     private final Supplier<Bundle[]> bundles;
     LocalPlugins(Path directory, Supplier<Bundle[]> bundles) throws IOException {
@@ -34,20 +35,29 @@ final class LocalPlugins {
     synchronized List<Plugin> installed() throws IOException {
         var result = new ArrayList<Plugin>();
         for (Path file : jars()) {
-            Plugin plugin = Bundles.inspect(Bundles.read(file));
+            Plugin plugin;
+            try {
+                plugin = Bundles.inspect(file);
+            } catch (IOException ex) {
+                // One broken or foreign jar must not hide the others.
+                LOG.log(System.Logger.Level.WARNING, MSG.get("plugins.skipped", file.getFileName()), ex);
+                continue;
+            }
             int state = 0;
             for (Bundle bundle : bundles.get()) {
                 if (plugin.id().equals(bundle.getSymbolicName()) && managed(bundle)) state = bundle.getState();
             }
-            result.add(new Plugin(plugin.id(), plugin.version(), plugin.name(), state));
+            result.add(new Plugin(plugin.id(), plugin.version(), plugin.name(), state, plugin.host()));
         }
         return List.copyOf(result);
     }
 
     private boolean managed(Bundle bundle) {
         try {
-            return Path.of(java.net.URI.create(bundle.getLocation())).toAbsolutePath().normalize().getParent().equals(directory);
-        } catch (RuntimeException ex) { return false; }
+            Path folder = Path.of(java.net.URI.create(bundle.getLocation())).toAbsolutePath().normalize().getParent();
+            // Same folder however it is reached (a symlinked home such as /var -> /private/var on macOS).
+            return folder != null && Files.isSameFile(folder, directory);
+        } catch (RuntimeException | IOException ex) { return false; }
     }
 
     synchronized void install(byte[] bytes) throws IOException {
@@ -59,7 +69,12 @@ final class LocalPlugins {
         Path target = directory.resolve(plugin.id() + ".jar");
         boolean found = false;
         for (Path file : jars()) {
-            Plugin existing = Bundles.inspect(Bundles.read(file));
+            Plugin existing;
+            try {
+                existing = Bundles.inspect(file);
+            } catch (IOException notABundle) {
+                continue; // can't be this plugin; a jar with its file name is refused below
+            }
             if (existing.id().equals(plugin.id())) {
                 if (found) throw new IOException(MSG.get("plugins.duplicate"));
                 if (new Version(plugin.version()).compareTo(new Version(existing.version())) < 0)
@@ -80,7 +95,14 @@ final class LocalPlugins {
 
     synchronized void remove(String id) throws IOException {
         for (Path file : jars()) {
-            if (Bundles.inspect(Bundles.read(file)).id().equals(id)) Files.delete(file);
+            Plugin plugin;
+            try {
+                plugin = Bundles.inspect(file);
+            } catch (IOException notABundle) {
+                continue;
+            }
+            // The plugin and the fragments that belong to it (its translations).
+            if (plugin.id().equals(id) || id.equals(plugin.host())) Files.delete(file);
         }
     }
 }

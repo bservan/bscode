@@ -13,10 +13,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   keyboard save, unsaved-change prompts and checks for external modifications.
 
 - Conversation search in the history panel, project-scoped and paged across titles and message text.
-- A conservative Undo action for file edits from the most recent agent run. It restores only when
-  every tracked file still contains the agent's final content; commands are not undoable.
+- A conservative Undo action for the file edits of agent runs. Each press undoes the most recent run
+  that still has edits, so pressing again goes back one more run; files the run created are deleted,
+  and so are the folders it created when nothing else was put in them. It restores only when every
+  tracked file still contains the agent's final content; commands are not undoable. The next request
+  tells the model its earlier file results no longer hold (the conversation itself gets no message).
 - Plugin manager bundles and page: local JAR install/update/removal, plus HTTPS Ed25519-signed
   repository catalogs and bundle downloads. FileInstall remains responsible for loading plugins.
+  Plugins are listed by name ("Integration · GitHub", never the bundle name), without their
+  translation packs, which are removed together with their plugin; the list follows each plugin's
+  state as it loads. A jar in `plugins/` that isn't a plugin is skipped (and logged) instead of
+  hiding the others. Signed catalogs may name their plugins (`dev/sign-plugin-repository.py` writes
+  each jar's name). `dev.bscode.plugin` 1.1 (`Plugin.host`, `PluginRelease.name`).
 - `dev/package.py` for jpackage app images and native installers on the target OS. Packaged apps
   seed editable configuration and plugin folders under user data once.
 

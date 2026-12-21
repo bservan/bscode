@@ -25,19 +25,42 @@ final class Bundles {
 
     static Plugin inspect(byte[] bytes) throws IOException {
         try (var jar = new JarInputStream(new ByteArrayInputStream(bytes))) {
-            var manifest = jar.getManifest();
+            return inspect(jar.getManifest());
+        }
+    }
+
+    /** Reads only the jar's manifest, not the whole file. */
+    static Plugin inspect(Path file) throws IOException {
+        try (var jar = new java.util.jar.JarFile(file.toFile(), false)) {
+            return inspect(jar.getManifest());
+        } catch (java.util.zip.ZipException ex) {
+            throw new IOException(MSG.get("plugins.invalid"), ex);
+        }
+    }
+
+    private static Plugin inspect(java.util.jar.Manifest manifest) throws IOException {
+        try {
             if (manifest == null) throw new IOException(MSG.get("plugins.invalid"));
             var attrs = manifest.getMainAttributes();
-            String symbolic = attrs.getValue("Bundle-SymbolicName");
+            String id = symbolicName(attrs.getValue("Bundle-SymbolicName"));
             String version = attrs.getValue("Bundle-Version");
-            if (symbolic == null || version == null) throw new IOException(MSG.get("plugins.invalid"));
-            String id = symbolic.split(";", 2)[0].strip();
-            if (!id.matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IOException(MSG.get("plugins.invalid"));
+            if (id == null || version == null) throw new IOException(MSG.get("plugins.invalid"));
             version = new Version(version).toString();
             String name = attrs.getValue("Bundle-Name");
-            return new Plugin(id, version, name == null || name.startsWith("%") ? id : name, 0);
+            String fragmentHost = attrs.getValue("Fragment-Host");
+            String host = fragmentHost == null ? null : symbolicName(fragmentHost);
+            if (fragmentHost != null && host == null) throw new IOException(MSG.get("plugins.invalid"));
+            return new Plugin(id, version, name == null || name.isBlank() || name.startsWith("%") ? id : name.strip(),
+                    0, host);
         } catch (IllegalArgumentException ex) {
             throw new IOException(MSG.get("plugins.invalid"), ex);
         }
+    }
+
+    /** The name before any directives ({@code id;singleton:=true}), or null when it isn't a valid one. */
+    private static String symbolicName(String header) {
+        if (header == null) return null;
+        String id = header.split(";", 2)[0].strip();
+        return id.matches("[A-Za-z0-9_][A-Za-z0-9_.-]*") ? id : null;
     }
 }

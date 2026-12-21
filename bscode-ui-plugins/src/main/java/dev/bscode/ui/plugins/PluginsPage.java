@@ -28,6 +28,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.animation.PauseTransition;
+import javafx.util.Duration;
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleEvent;
+import org.osgi.framework.BundleListener;
 
 @Component(service = UiContribution.class)
 public class PluginsPage implements UiContribution {
@@ -36,11 +42,23 @@ public class PluginsPage implements UiContribution {
     volatile PluginManager manager;
     private ExecutorService work;
     private View view;
+    private BundleContext context;
+    /** FileInstall applies changes on its own thread: follow bundle events so the list shows the real state. */
+    private final BundleListener bundleChanges = (BundleEvent event) -> Fx.run(() -> {
+        if (view != null) view.reloadSoon();
+    });
 
-    @Activate void activate() {
+    @Activate void activate(BundleContext context) {
         work = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("bscode-plugins").factory());
+        this.context = context;
+        context.addBundleListener(bundleChanges);
     }
     @Deactivate void deactivate() {
+        try {
+            context.removeBundleListener(bundleChanges);
+        } catch (IllegalStateException stopping) {
+            // the bundle's context is already invalid
+        }
         work.shutdownNow();
         Fx.runAndWait(this::disposeView);
     }
@@ -53,7 +71,13 @@ public class PluginsPage implements UiContribution {
         view.refresh();
         return view.root;
     }
-    public void disposeView() { if (view != null) view.disposed = true; view = null; }
+    public void disposeView() {
+        if (view != null) {
+            view.disposed = true;
+            view.reloadTimer.stop();
+        }
+        view = null;
+    }
 
     @FunctionalInterface private interface Action { void run(PluginManager manager) throws Exception; }
 
@@ -73,6 +97,8 @@ public class PluginsPage implements UiContribution {
                 Texts.bind(Ui.heading(""), MSG, "plugins.repository"),
                 Texts.bind(Ui.wrap(Ui.caption("")), MSG, "plugins.repository.help"), remoteActions, remote, status);
         volatile boolean disposed;
+        /** Bundle events come in bursts (install, resolve, start…): reload once they settle. */
+        final PauseTransition reloadTimer = new PauseTransition(Duration.millis(300));
 
         View() {
             root.setPadding(new javafx.geometry.Insets(24));
@@ -83,18 +109,21 @@ public class PluginsPage implements UiContribution {
             installed.setCellFactory(v -> new ListCell<>() {
                 protected void updateItem(Plugin p, boolean empty) {
                     super.updateItem(p, empty);
-                    setText(empty || p == null ? null : p.name() + "  " + p.version() + " — " + state(p.state()));
+                    setText(empty || p == null ? null
+                            : PluginNames.shown(p.name()) + "  " + p.version() + " \u2014 " + state(p.state()));
                 }
             });
             remote.setCellFactory(v -> new ListCell<>() {
                 protected void updateItem(PluginRelease p, boolean empty) {
                     super.updateItem(p, empty);
-                    setText(empty || p == null ? null : p.id() + "  " + p.version());
+                    setText(empty || p == null ? null
+                            : PluginNames.shown(p.name() == null ? p.id() : p.name()) + "  " + p.version());
                 }
             });
             remove.disableProperty().bind(installed.getSelectionModel().selectedItemProperty().isNull());
             install.disableProperty().bind(remote.getSelectionModel().selectedItemProperty().isNull());
             refresh.setOnAction(e -> refresh());
+            reloadTimer.setOnFinished(e -> reload());
             add.setOnAction(e -> {
                 FileChooser picker = new FileChooser();
                 picker.setTitle(MSG.get("plugins.add"));
@@ -105,7 +134,7 @@ public class PluginsPage implements UiContribution {
             });
             remove.setOnAction(e -> {
                 Plugin p = installed.getSelectionModel().getSelectedItem();
-                if (p != null && confirm(MSG.get("plugins.remove.confirm", p.name()), MSG.get("plugins.remove")))
+                if (p != null && confirm(MSG.get("plugins.remove.confirm", PluginNames.shown(p.name())), MSG.get("plugins.remove")))
                     run(m -> m.remove(p.id()));
             });
             browse.setOnAction(e -> run(m -> {
@@ -114,7 +143,8 @@ public class PluginsPage implements UiContribution {
             }));
             install.setOnAction(e -> {
                 PluginRelease p = remote.getSelectionModel().getSelectedItem();
-                if (p != null && confirm(MSG.get("plugins.remote.confirm", p.id(), p.version()), MSG.get("plugins.install")))
+                if (p != null && confirm(MSG.get("plugins.remote.confirm",
+                        PluginNames.shown(p.name() == null ? p.id() : p.name()), p.version()), MSG.get("plugins.install")))
                     run(m -> m.install(p));
             });
         }
@@ -122,6 +152,35 @@ public class PluginsPage implements UiContribution {
             return Dialogs.confirm(root, MSG.get("plugins.title"), message, button, true);
         }
         void refresh() { run(m -> { }); }
+        void reloadSoon() { reloadTimer.playFromStart(); }
+
+        /** Reads the list again without touching the status or the buttons (a bundle changed state). */
+        void reload() {
+            PluginManager service = manager;
+            if (service == null || disposed) return;
+            try {
+                work.execute(() -> {
+                    try {
+                        var plugins = service.installed();
+                        Fx.run(() -> { if (!disposed) show(plugins); });
+                    } catch (Exception ex) {
+                        Fx.run(() -> { if (!disposed) status.setText(Errors.describe(ex)); });
+                    }
+                });
+            } catch (java.util.concurrent.RejectedExecutionException stopping) {
+                // the page is going away
+            }
+        }
+
+        /** Plugins only: a translation fragment belongs to its plugin and is removed with it. */
+        void show(java.util.List<Plugin> plugins) {
+            Plugin selected = installed.getSelectionModel().getSelectedItem();
+            installed.getItems().setAll(plugins.stream().filter(p -> !p.fragment()).toList());
+            if (selected != null) {
+                installed.getItems().stream().filter(p -> p.id().equals(selected.id())).findFirst()
+                        .ifPresent(p -> installed.getSelectionModel().select(p));
+            }
+        }
         void run(Action action) {
             PluginManager service = manager;
             if (service == null) { status.setText(MSG.get("plugins.unavailable")); return; }
@@ -135,7 +194,7 @@ public class PluginsPage implements UiContribution {
                         var plugins = service.installed();
                         Fx.run(() -> {
                             if (!disposed) {
-                                installed.getItems().setAll(plugins);
+                                show(plugins);
                                 status.setText(MSG.get("plugins.done"));
                             }
                         });
@@ -153,9 +212,9 @@ public class PluginsPage implements UiContribution {
     }
     private static String state(int state) {
         return switch (state) {
-            case 32 -> MSG.get("plugins.active");
-            case 4 -> MSG.get("plugins.resolved");
-            case 2 -> MSG.get("plugins.unresolved");
+            case Bundle.ACTIVE -> MSG.get("plugins.active");
+            case Bundle.RESOLVED -> MSG.get("plugins.resolved");
+            case Bundle.INSTALLED -> MSG.get("plugins.unresolved");
             default -> MSG.get("plugins.pending");
         };
     }

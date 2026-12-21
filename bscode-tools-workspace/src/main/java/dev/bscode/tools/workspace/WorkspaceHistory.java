@@ -23,7 +23,11 @@ public class WorkspaceHistory implements RunEdits {
     private static final long MAX_CHARS = 16 * 1024 * 1024;
     private record Entry(Path root, Path file, String shown, String before, String after) { }
     private final java.util.Set<String> invalid = new java.util.HashSet<>();
-    private final Map<String, Map<Path, Entry>> runs = new LinkedHashMap<>();
+    /** A run's file edits, and the folders it created (deepest last), removed again by undo when empty. */
+    private record Run(Map<Path, Entry> edits, java.util.LinkedHashSet<Path> folders) {
+        Run() { this(new LinkedHashMap<>(), new java.util.LinkedHashSet<>()); }
+    }
+    private final Map<String, Run> runs = new LinkedHashMap<>();
 
     synchronized String apply(String runId, Workspace ws, FileTools.Change change) throws IOException, ToolFailure {
         // Recheck the path and content immediately before writing, not just when showing a preview.
@@ -31,9 +35,12 @@ public class WorkspaceHistory implements RunEdits {
         if (!Objects.equals(content(file), change.before())) {
             throw new ToolFailure("The file changed before the edit could be applied: " + change.shown());
         }
+        List<Path> missing = missingFolders(ws.root(), file);
         String result = FileTools.apply(change);
         if (runId != null && !runId.isBlank() && !invalid.contains(runId)) {
-            Map<Path, Entry> edits = runs.computeIfAbsent(runId, k -> new LinkedHashMap<>());
+            Run run = runs.computeIfAbsent(runId, k -> new Run());
+            Map<Path, Entry> edits = run.edits();
+            run.folders().addAll(missing);
             Entry previous = edits.get(file);
             // Do not silently include intervening user/command changes in an undo snapshot.
             if (previous != null && !Objects.equals(previous.after(), change.before())) {
@@ -49,6 +56,17 @@ public class WorkspaceHistory implements RunEdits {
         return result;
     }
 
+    /** The folders between the project folder and {@code file} that don't exist yet, outermost first. */
+    private static List<Path> missingFolders(Path root, Path file) {
+        List<Path> missing = new ArrayList<>();
+        for (Path dir = file.getParent(); dir != null && dir.startsWith(root) && !dir.equals(root);
+                dir = dir.getParent()) {
+            if (Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) break;
+            missing.add(0, dir);
+        }
+        return missing;
+    }
+
     private void trim() {
         while (runs.size() > MAX_RUNS || size() > MAX_CHARS) {
             runs.remove(runs.keySet().iterator().next());
@@ -56,21 +74,23 @@ public class WorkspaceHistory implements RunEdits {
     }
 
     private long size() {
-        return runs.values().stream().flatMap(m -> m.values().stream())
+        return runs.values().stream().flatMap(r -> r.edits().values().stream())
                 .mapToLong(e -> (e.before() == null ? 0L : e.before().length()) + e.after().length()).sum();
     }
 
     @Override
     public synchronized boolean available(String runId) {
-        return runs.containsKey(runId) && !runs.get(runId).isEmpty();
+        Run run = runs.get(runId);
+        return run != null && !run.edits().isEmpty();
     }
 
     @Override
     public synchronized List<String> undo(String runId) throws IOException {
-        Map<Path, Entry> edits = runs.get(runId);
-        if (edits == null) {
+        Run run = runs.get(runId);
+        if (run == null) {
             throw new IOException(MSG.get("undo.expired"));
         }
+        Map<Path, Entry> edits = run.edits();
         List<String> conflicts = new ArrayList<>();
         for (Entry e : edits.values()) {
             if (!matches(e)) {
@@ -94,8 +114,26 @@ public class WorkspaceHistory implements RunEdits {
             }
             iterator.remove();
         }
+        removeEmptyFolders(run);
         runs.remove(runId);
         return List.of();
+    }
+
+    /** Deletes the folders the run created, deepest first, as long as nothing else was put in them. */
+    private static void removeEmptyFolders(Run run) {
+        List<Path> folders = new ArrayList<>(run.folders());
+        java.util.Collections.reverse(folders);
+        for (Path dir : folders) {
+            try {
+                // A real folder only (never a link put in its place); delete refuses one that isn't empty.
+                if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)
+                        && dir.toRealPath().equals(dir.toAbsolutePath().normalize())) {
+                    Files.delete(dir);
+                }
+            } catch (IOException notEmptyOrGone) {
+                // Keep it: someone put something there, or it is already gone.
+            }
+        }
     }
 
     private static boolean matches(Entry e) throws IOException {

@@ -25,6 +25,21 @@ class WorkspaceHistoryTest {
         assertFalse(history.available("run"));
     }
 
+    @Test void removesFoldersTheRunCreatedUnlessSomethingElseIsInThem() throws Exception {
+        var history = new WorkspaceHistory();
+        var ws = new Workspace(root);
+        Files.createDirectory(root.resolve("kept"));
+        history.apply("run", ws, new FileTools.Change(root.resolve("kept/x/y/a"), "kept/x/y/a", null, "a"));
+        history.apply("run", ws, new FileTools.Change(root.resolve("kept/x/y/z/b"), "kept/x/y/z/b", null, "b"));
+        history.apply("run", ws, new FileTools.Change(root.resolve("other/c"), "other/c", null, "c"));
+        Files.writeString(root.resolve("other/user"), "user");
+        assertEquals(java.util.List.of(), history.undo("run"));
+        assertTrue(Files.isDirectory(root.resolve("kept")));
+        assertFalse(Files.exists(root.resolve("kept/x")));
+        assertEquals("user", Files.readString(root.resolve("other/user")));
+        assertFalse(Files.exists(root.resolve("other/c")));
+    }
+
     @Test void refusesWholeRunWhenOneFileChangedLater() throws Exception {
         var history = new WorkspaceHistory();
         var ws = new Workspace(root);

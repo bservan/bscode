@@ -95,7 +95,11 @@ final class SignedRepository implements AutoCloseable {
                 String signature = entry.path("signature").asText();
                 if (Base64.getDecoder().decode(signature).length != 64)
                     throw new IOException(MSG.get("plugins.signature"));
-                releases.add(new PluginRelease(id, version, url, signature));
+                // Optional (the signing script writes the jar's Bundle-Name); shown, never interpreted.
+                String name = entry.path("name").isTextual() ? entry.path("name").asText().strip() : "";
+                if (name.length() > 200 || name.chars().anyMatch(Character::isISOControl))
+                    throw new IOException(MSG.get("plugins.invalid"));
+                releases.add(new PluginRelease(id, version, url, signature, name.isEmpty() ? null : name));
             }
             return List.copyOf(releases);
         } catch (IllegalArgumentException ex) {
