@@ -30,6 +30,9 @@ import each other's implementation. README has the full module inventory.
 ## Startup and live configuration
 
 `bscode.sh` puts JavaFX on the JPMS module path and launcher/Felix on the class path.
+`StartupScreen` starts JavaFX and displays the animated launcher window while Felix initializes.
+It uses the distribution's `artwork/` directory, which also supplies the shell and jpackage
+icons. The splash dismisses when the main bscode stage shows, with a timeout for failed startup.
 `Main` exports JavaFX's unqualified packages through the OSGi system bundle, installs core
 `bundles/`, and starts Felix. Start levels: 1 = ConfigAdmin/FileInstall/Felix Log;
 2 = language service; 3 = other bundles and plugins. Fragments are installed but not started.

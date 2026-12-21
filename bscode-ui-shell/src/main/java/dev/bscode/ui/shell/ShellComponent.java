@@ -229,6 +229,11 @@ public class ShellComponent {
         root.setLeft(sidebar);
 
         stage = new Stage();
+        String iconUrl = context.getProperty("bscode.icon");
+        if (iconUrl != null) {
+            var icon = new javafx.scene.image.Image(iconUrl);
+            if (!icon.isError()) stage.getIcons().add(icon);
+        }
         stage.setTitle("bscode");
         stage.setScene(new Scene(root, 1180, 800));
         stage.setMinWidth(760);

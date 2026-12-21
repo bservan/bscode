@@ -13,6 +13,7 @@
   <description>Plain JAR (not a bundle): starts an embedded Felix framework and the app's bundles.</description>
 
   <dependencies>
+    <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><scope>provided</scope></dependency>
     <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.framework</artifactId></dependency>
   </dependencies>
 

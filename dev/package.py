@@ -31,8 +31,10 @@ def main():
     if len(launchers) != 1 or not (source / "bundles").is_dir():
         parser.error("Build a clean distribution first: mvn clean verify")
     args.dest.mkdir(parents=True, exist_ok=True)
+    icon = source / "artwork" / {"Linux": "bscode.png", "Windows": "bscode.ico", "Darwin": "bscode.icns"}[system]
     command = ["jpackage", "--type", args.type, "--name", "bscode", "--app-version", args.version,
                "--vendor", "bscode", "--description", "Desktop AI client with projects and plugins",
+               "--icon", str(icon),
                "--input", str(source), "--dest", str(args.dest.resolve()),
                "--main-jar", str(launchers[0].relative_to(source)), "--main-class", "dev.bscode.launcher.Main",
                "--add-modules", "ALL-MODULE-PATH",

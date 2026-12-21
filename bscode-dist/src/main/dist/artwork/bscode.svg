@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="tile" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#204557"/><stop offset="1" stop-color="#0a1729"/></linearGradient>
+    <linearGradient id="ice" x2=".8" y2="1"><stop stop-color="#edfff7"/><stop offset=".5" stop-color="#85f9cf"/><stop offset="1" stop-color="#44b6df"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)" stroke="#547485" stroke-width="3"/>
+  <path fill="url(#ice)" d="M143 38C135 89 114 112 62 125c49 10 66 30 70 77 13-48 34-68 81-81-48-11-65-33-70-83Z"/>
+  <path fill="#ffc581" d="M64 148c-4 20-12 30-32 36 19 4 27 13 30 31 6-19 14-27 33-33-19-5-26-15-31-34Z"/>
+</svg>

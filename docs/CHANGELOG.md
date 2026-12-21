@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A desktop and window icon and an animated startup screen that closes when the main window opens.
+
 - Files page with a project tree, new files and folders, tabbed UTF-8 editing, find next,
   keyboard save, unsaved-change prompts and checks for external modifications.
 
