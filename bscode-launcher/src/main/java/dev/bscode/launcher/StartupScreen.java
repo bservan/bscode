@@ -27,6 +27,7 @@ final class StartupScreen {
         if (!Files.isRegularFile(artwork.resolve("startup.png"))) return;
         Platform.startup(() -> {
             Platform.setImplicitExit(false);
+            nameApplication();
             Image backdrop = image(artwork, "startup.png");
             Image icon = image(artwork, "bscode.png");
             if (backdrop.isError() || icon.isError()) return;
@@ -74,6 +75,23 @@ final class StartupScreen {
             motion.play();
             limit.play();
         });
+    }
+
+    /**
+     * Names the app "bscode" for the desktop: on Linux this is the windows' class (WM_CLASS), which docks match
+     * to the menu entry's {@code StartupWMClass}. JavaFX sets it only for {@code Application.launch} (from the
+     * class name) and has no public API, so this needs
+     * {@code --add-exports javafx.graphics/com.sun.glass.ui=ALL-UNNAMED}; without it the class stays "java".
+     * Must run on the FX thread before the first window opens.
+     */
+    private static void nameApplication() {
+        try {
+            Class<?> application = Class.forName("com.sun.glass.ui.Application");
+            Object instance = application.getMethod("GetApplication").invoke(null);
+            application.getMethod("setName", String.class).invoke(instance, "bscode");
+        } catch (ReflectiveOperationException | RuntimeException notAvailable) {
+            // a JavaFX without this internal API, or the package not exported: keep the default name
+        }
     }
 
     private static Image image(Path artwork, String name) {

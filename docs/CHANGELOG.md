@@ -30,7 +30,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   removed (the distribution lists them in `lib/shipped-plugins.txt`). `dev.bscode.plugin` 1.1
   (`Plugin.host`, `Plugin.shipped`, `PluginRelease.name`).
 - `dev/package.py` for jpackage app images and native installers on the target OS. Packaged apps
-  seed editable configuration and plugin folders under user data once.
+  run from a per-user copy of their configuration and plugin folders (`<data>/app`), brought up to
+  date on every upgrade: shipped plugins are replaced (unless the user installed a newer version),
+  plugins no longer shipped are removed, new default settings are added, and the user's own settings
+  and plugins are kept. The package carries its own trimmed Java runtime (the modules and languages
+  bscode uses, without Java Sound), no start scripts, and a menu entry that docks match to its
+  windows (`StartupWMClass=bscode`); the package names its maintainer, homepage and
+  license.
 
 - Desktop AI client on Java 21, Apache Felix (OSGi) and JavaFX. Every ability is a bundle that can be
   installed, updated or removed while the app runs (drop jars into `plugins/`).

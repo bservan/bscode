@@ -8,6 +8,20 @@ import shutil
 import subprocess
 import tempfile
 
+# The JDK modules the app needs. jdeps finds the first line; the second is loaded at run time, out of its
+# sight: locale data for the translations, elliptic-curve TLS, more charsets, zip file systems, JNDI, socket
+# options. Missing one fails only when it's used, so check the app (chat, settings, a TLS server) after a change.
+MODULES = ("java.base,java.desktop,java.logging,java.management,java.net.http,java.sql,java.xml,jdk.unsupported,"
+           "jdk.localedata,jdk.crypto.ec,jdk.charsets,jdk.zipfs,java.naming,jdk.net")
+# Java Sound links libasound (libasound2t64 on newer distributions, so the package would install only there);
+# bscode plays no sound.
+EXCLUDED_FILES = "glob:**/*jsound*"
+# Locale data only for the languages bscode is translated into (all locales are ~40 MB).
+LOCALES = "en,tr,de,fr,es"
+# The dist's start scripts; an installed app starts through jpackage's launcher.
+SCRIPTS = ("bscode.sh", "bscode.cmd")
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -19,10 +33,13 @@ def main():
     parser.add_argument("--version", default="0.1.0", help="Numeric release version for jpackage")
     parser.add_argument("--input", type=Path, default=Path(__file__).resolve().parents[1] / "bscode-dist/target/bscode")
     parser.add_argument("--dest", type=Path, default=Path(__file__).resolve().parents[1] / "bscode-dist/target/installers")
+    parser.add_argument("--copyright", default="Copyright (C) 2026 The bscode authors", help="Copyright line")
+    parser.add_argument("--about-url", default="https://github.com/bservan/bscode")
+    parser.add_argument("--verbose", action="store_true", help="Show jpackage's steps and the resources it uses")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", args.version):
         parser.error("Use a numeric version such as 0.1.0")
-    tools = ["jpackage"] + ({"deb": ["fakeroot", "dpkg-deb"], "rpm": ["rpmbuild"]}.get(args.type, []))
+    tools = ["jpackage", "jlink"] + ({"deb": ["fakeroot", "dpkg-deb"], "rpm": ["rpmbuild"]}.get(args.type, []))
     for tool in tools:
         if not shutil.which(tool):
             parser.error(f"Required tool is missing: {tool}")
@@ -37,15 +54,25 @@ def main():
                "--icon", str(icon),
                "--input", str(source), "--dest", str(args.dest.resolve()),
                "--main-jar", str(launchers[0].relative_to(source)), "--main-class", "dev.bscode.launcher.Main",
-               "--add-modules", "ALL-MODULE-PATH",
                "--java-options", "--module-path $APPDIR/../payload/lib/javafx",
                "--java-options", "--add-modules javafx.controls",
+               # Lets the launcher name the app "bscode" (the windows' class on Linux; see StartupScreen).
+               "--java-options", "--add-exports javafx.graphics/com.sun.glass.ui=ALL-UNNAMED",
                "--java-options", "-Dbscode.home=$APPDIR/../payload",
                "--java-options", "-Dbscode.packaged=true"]
+    if args.copyright:
+        command += ["--copyright", args.copyright]
+    if (ROOT / "LICENSE").is_file():
+        command += ["--license-file", str(ROOT / "LICENSE")]
+    if args.about_url and args.type != "app-image":
+        command += ["--about-url", args.about_url]
     if system == "Linux" and args.type != "app-image":
+        # The libraries the runtime links are found by jpackage itself; JavaFX loads GTK at run time, out of
+        # its sight. dev/packaging/linux holds the menu entry (StartupWMClass ties windows to it) and the deb's
+        # control file (with its Maintainer).
         command += ["--linux-shortcut", "--linux-menu-group", "Development", "--linux-package-name", "bscode",
-                    "--linux-app-category", "devel", "--linux-package-deps",
-                    "libgtk-3-0, libxtst6, libxi6, libxrender1" if args.type == "deb" else "gtk3, libXtst, libXi, libXrender"]
+                    "--linux-app-category", "devel", "--resource-dir", str(ROOT / "dev/packaging/linux"),
+                    "--linux-package-deps", "libgtk-3-0" if args.type == "deb" else "gtk3"]
     if system == "Windows" and args.type != "app-image":
         command += ["--win-menu", "--win-shortcut", "--win-dir-chooser"]
     # jpackage adds every jar under --input to the launcher classpath. Keep OSGi bundles
@@ -57,10 +84,17 @@ def main():
         for jar in (source / "lib").glob("*.jar"):
             shutil.copy2(jar, boot / jar.name)
         payload = stage / "payload"
-        shutil.copytree(source, payload)
+        shutil.copytree(source, payload, ignore=lambda folder, names: [n for n in names
+                        if Path(folder) == source and n in SCRIPTS])
         command[command.index("--input") + 1] = str(boot.parent)
         command += ["--app-content", str(payload)]
-        subprocess.run(command, check=True)
+        # Our own runtime with only the modules the app needs (jpackage would otherwise take the whole JDK).
+        runtime = stage / "runtime"
+        subprocess.run(["jlink", "--add-modules", MODULES, "--include-locales=" + LOCALES, "--compress=zip-6",
+                        "--strip-debug", "--no-header-files", "--no-man-pages",
+                        "--exclude-files=" + EXCLUDED_FILES, "--output", str(runtime)], check=True)
+        command += ["--runtime-image", str(runtime)]
+        subprocess.run(command + (["--verbose"] if args.verbose else []), check=True)
     print(f"Created {args.type} in {args.dest.resolve()}")
 
 
