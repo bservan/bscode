@@ -154,6 +154,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   user typed. Text in it can be selected and copied. Links go to `setOnLink`; open them only through
   `dev.bscode.process.Browser` (http, https and mailto; never files or programs), off the FX thread.
   Pictures are shown as links and never fetched. Its styles (`bs-md-*`) are in the kit's `base.css`.
+- **Licenses.** bscode is Apache-2.0. A new third-party jar in the distribution must be added to
+  `dev/packaging/third-party.json` after checking its license (packaging fails until then); when the jar
+  carries no license text, store one under `dev/packaging/third-party/<name>/` with a `SOURCE` line.
+  Only add dependencies whose licenses allow shipping them with an Apache-2.0 app (no GPL without the
+  Classpath Exception, no AGPL).
 - Java packages: `dev.bscode.<area>`; Maven groupId `dev.bscode`; module and bundle symbolic name = artifactId.
 
 ## Gotchas already solved (don't rediscover)

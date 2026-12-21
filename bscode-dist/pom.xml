@@ -198,7 +198,10 @@
             <goals><goal>copy-resources</goal></goals>
             <configuration>
               <outputDirectory>${app.dir}</outputDirectory>
-              <resources><resource><directory>src/main/dist</directory></resource></resources>
+              <resources>
+                <resource><directory>src/main/dist</directory></resource>
+                <resource><directory>${project.basedir}/..</directory><includes><include>LICENSE</include><include>NOTICE</include></includes></resource>
+              </resources>
             </configuration>
           </execution>
         </executions>
@@ -214,6 +217,16 @@
             <goals><goal>run</goal></goals>
             <configuration>
               <target><chmod file="${app.dir}/bscode.sh" perm="755"/></target>
+            </configuration>
+          </execution>
+          <execution>
+            <!-- The plugins that ship with the app (their symbolic names = artifact ids): the plugin
+                 manager won't remove them. -->
+            <id>shipped-plugins</id>
+            <phase>package</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target><echo file="${app.dir}/lib/shipped-plugins.txt" message="${plugin.artifacts}${line.separator}"/></target>
             </configuration>
           </execution>
         </executions>

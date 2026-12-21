@@ -9,6 +9,14 @@
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>bscode</name>
+  <url>https://github.com/bservan/bscode</url>
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
 
   <modules>
     <module>bscode-api</module>
@@ -351,6 +359,7 @@
           <configuration>
             <bnd><![CDATA[
 Bundle-SymbolicName: ${project.artifactId}
+Bundle-License: Apache-2.0;link="https://www.apache.org/licenses/LICENSE-2.0"
 -noextraheaders: true
 -snapshot: SNAPSHOT
 ]]></bnd>

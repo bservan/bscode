@@ -73,6 +73,8 @@ public final class Main {
         config.put(Constants.FRAMEWORK_STORAGE_CLEAN, Constants.FRAMEWORK_STORAGE_CLEAN_ONFIRSTINIT);
         config.put(Constants.FRAMEWORK_SYSTEMPACKAGES_EXTRA, javafxPackages());
         config.put("bscode.home", home.toString());
+        // Read-only files that came with the app (in a packaged app, home is a per-user copy).
+        config.put("bscode.installation", installation.toString());
         config.put("bscode.icon", artwork.resolve("bscode.png").toUri().toString());
         config.put("bscode.data", data.toString());
         // FileInstall's main watcher reads conf/; conf/org.apache.felix.fileinstall-plugins.cfg adds plugins/.
