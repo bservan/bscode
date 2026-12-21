@@ -168,6 +168,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Tables in answers: a column no longer shrinks to one letter when the table is wider than the chat
+  (each column keeps at least its longest word, and short text stays on one line). Tool output in the
+  chat keeps its lines (file contents with line numbers, command output), with long lines scrolling
+  sideways instead of wrapping under the line numbers; tabs show as spaces.
 - A model server's base URL that names a website (such as a model's page on build.nvidia.com) now says
   so on the Connections page instead of showing a JSON parser error, and a chat sent there fails
   instead of showing an empty answer. A 404 or 405 says to check the base URL (it should end where
