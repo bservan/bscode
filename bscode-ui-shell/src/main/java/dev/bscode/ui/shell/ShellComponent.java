@@ -233,7 +233,15 @@ public class ShellComponent {
         stage.setScene(new Scene(root, 1180, 800));
         stage.setMinWidth(760);
         stage.setMinHeight(520);
-        stage.setOnCloseRequest(e -> shutDownApp());
+        stage.setOnCloseRequest(e -> {
+            for (UiContribution page : List.copyOf(views.keySet())) {
+                if (page instanceof dev.bscode.api.ui.CloseGuard guard && !guard.canCloseWindow()) {
+                    e.consume();
+                    return;
+                }
+            }
+            shutDownApp();
+        });
         rebuildNav();
         languageSubscription = Texts.localeProperty().subscribe((before, now) -> {
             rebuildNav();

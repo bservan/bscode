@@ -138,6 +138,11 @@ public class ChatPage implements UiContribution {
         }
     }
 
+    void openFiles(Path folder) {
+        Navigator n = navigator.get();
+        if (n != null) n.open("files", Map.of("folder", folder.toString()));
+    }
+
     private void gitChanged() {
         ChatView v = view;
         if (v != null) {

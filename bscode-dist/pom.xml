@@ -25,6 +25,8 @@
     <!-- lib/javafx/ (for the build platform; jpackage per OS later) -->
     <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><scope>compile</scope></dependency>
     <!-- bundles/ -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-files</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-files-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager-i18n</artifactId></dependency>

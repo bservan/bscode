@@ -141,6 +141,11 @@ user edits/removals. The script selects Linux, Windows or macOS package formats 
 host; native installers must be built on their target OS.
 
 The shell displays `UiContribution` services. Its manually registered `Navigator` avoids a
-service cycle; pages consume it optionally/dynamically. Shared `Fx`, `Ui`, `Styles`, `Dialogs`,
+service cycle. The Files page (`bscode-ui-files`) accepts a `folder` navigation argument
+from the chat project menu and also opens folders independently. `ProjectFiles` owns
+the UTF-8 and filesystem rules. The shell consults `CloseGuard` on open views before
+closing the main window so a hidden editor can protect unsaved work.
+
+Pages consume the navigator optionally/dynamically. Shared `Fx`, `Ui`, `Styles`, `Dialogs`,
 `Texts` and `Errors` live in the UI kit. Markdown renders as JavaFX nodes (no WebView), and
 pictures remain links rather than automatic network fetches.

@@ -20,6 +20,12 @@ and plugins you can install, update or remove while the app runs.
 
 Java 21 · OSGi (Apache Felix) · Declarative Services · JavaFX · Maven + bnd
 
+Open **Files → Open folder** to browse a project, or choose **Explore project files** in
+the chat project menu. Double-click a file or press Enter to open a tab. Use Ctrl+S
+(Cmd+S on macOS) to save and Ctrl+F / Cmd+F to find text. New files and folders are
+created inside the selected folder. Reload reads the latest copy from disk.
+The editor supports UTF-8 text up to 4 MiB with consistent line endings.
+
 ## Build and run
 
 ```sh

@@ -103,6 +103,8 @@
     <module>bscode-plugin-manager</module>
     <module>bscode-plugin-manager-i18n</module>
     <module>bscode-ui-plugins</module>
+    <module>bscode-ui-files</module>
+    <module>bscode-ui-files-i18n</module>
     <module>bscode-ui-plugins-i18n</module>
     <module>bscode-launcher</module>
     <module>bscode-dist</module>
@@ -141,6 +143,8 @@
       <dependency><groupId>org.junit</groupId><artifactId>junit-bom</artifactId><version>${junit.version}</version><type>pom</type><scope>import</scope></dependency>
 
       <!-- Our own bundles -->
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-files</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-files-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager-i18n</artifactId><version>${project.version}</version></dependency>

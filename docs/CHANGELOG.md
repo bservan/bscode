@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Files page with a project tree, new files and folders, tabbed UTF-8 editing, find next,
+  keyboard save, unsaved-change prompts and checks for external modifications.
+
 - Conversation search in the history panel, project-scoped and paged across titles and message text.
 - A conservative Undo action for file edits from the most recent agent run. It restores only when
   every tracked file still contains the agent's final content; commands are not undoable.

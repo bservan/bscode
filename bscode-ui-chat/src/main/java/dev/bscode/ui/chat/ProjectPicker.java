@@ -127,6 +127,11 @@ final class ProjectPicker {
         MenuItem open = new MenuItem(MSG.get("project.open"), Icons.icon(Icons.FOLDER, 14));
         open.setOnAction(e -> openFolder());
         button.getItems().add(open);
+        if (current != null) {
+            MenuItem files = new MenuItem(MSG.get("project.files"), Icons.icon(Icons.FOLDER, 14));
+            files.setOnAction(e -> page.openFiles(current));
+            button.getItems().add(files);
+        }
         Project known = currentProject();
         if (known != null) {
             MenuItem remove = new MenuItem(MSG.get("project.remove", known.name()));
