@@ -112,10 +112,13 @@ class AgentModesTest {
         });
     }
 
+    private String runId;
+
     private AgentResult run(AgentMode mode, Path workspace, String instructions) throws Exception {
         Recorder recorder = new Recorder();
-        service.start(new AgentRequest(new ModelRef("p", "m"), List.of(ChatMessage.user("go")), 5, workspace, mode,
+        var run = service.start(new AgentRequest(new ModelRef("p", "m"), List.of(ChatMessage.user("go")), 5, workspace, mode,
                 instructions), recorder);
+        runId = run.id();
         return recorder.finished.get(5, TimeUnit.SECONDS);
     }
 
@@ -132,7 +135,7 @@ class AgentModesTest {
         AgentResult result = run(AgentMode.ASK, PROJECT, "Use tabs.");
 
         assertEquals(List.of("read_file", "edit_file", "run_command"), offered());
-        assertEquals(List.of(new ToolContext(PROJECT)), tools.invokedIn);
+        assertEquals(List.of(new ToolContext(PROJECT, runId)), tools.invokedIn);
         ChatMessage system = requests.getFirst().messages().getFirst();
         assertEquals(Role.SYSTEM, system.role());
         assertTrue(system.content().contains(PROJECT.toString()), system.content());

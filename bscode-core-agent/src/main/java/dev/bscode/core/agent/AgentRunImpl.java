@@ -43,6 +43,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
     private record BoundTool(ToolSpec spec, ToolProvider provider) {
     }
 
+    private final String id = java.util.UUID.randomUUID().toString();
     private final AgentRequest request;
     private final AgentListener listener;
     private final AgentServiceImpl service;
@@ -134,7 +135,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
 
     /** The run's context for tools: the project folder, if any. */
     private ToolContext context() {
-        return new ToolContext(request.workspace());
+        return new ToolContext(request.workspace(), id);
     }
 
     /** What the model is told about the project, before the conversation; null in a plain chat. */
@@ -310,6 +311,11 @@ final class AgentRunImpl implements AgentRun, Runnable {
         if (future != null && currentProvider == provider) {
             future.completeExceptionally(new IllegalStateException(MSG.get("agent.provider.removed", provider.id())));
         }
+    }
+
+    @Override
+    public String id() {
+        return id;
     }
 
     @Override

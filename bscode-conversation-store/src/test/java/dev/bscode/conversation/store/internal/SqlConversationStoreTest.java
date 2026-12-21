@@ -85,6 +85,27 @@ class SqlConversationStoreTest {
     }
 
     @Test
+    void searchMatchesTitlesAndMessagesLiterallyWithinWorkspace() {
+        Path project = dir.resolve("project");
+        var title = store.create("Needle title", null, project);
+        var body = store.create("Other", null, project);
+        store.append(body.id(), null, List.of(ChatMessage.user("NEEDLE 100%_!"),
+                ChatMessage.assistant("needle again", null)));
+        store.create("needle outside", null);
+        var first = store.search("needle", PageRequest.first(1), project);
+        assertEquals(List.of(body.id()), first.items().stream().map(ConversationSummary::id).toList());
+        assertTrue(first.hasMore());
+        assertEquals(title.id(), store.search("needle", first.next(), project).items().getFirst().id());
+        assertEquals(1, store.search("%_!", PageRequest.first(50), project).items().size());
+        assertEquals(1, store.search("needle", PageRequest.first(50), null).items().size());
+        assertEquals(store.list(PageRequest.first(50), project), store.search("  ", PageRequest.first(50), project));
+        store.rename(title.id(), "Renamed");
+        store.delete(body.id());
+        assertTrue(store.search("needle", PageRequest.first(50), project).items().isEmpty());
+        assertEquals(1, store.search("renamed", PageRequest.first(50), project).items().size());
+    }
+
+    @Test
     void messagesWithToolCallsComeBackInOrder() {
         ConversationSummary created = store.create("  What   time\nis it?  ", GEMMA);
         assertEquals("What time is it?", created.title());

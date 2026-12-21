@@ -35,6 +35,13 @@ public class ChatPage implements UiContribution {
 
     private static final Messages MSG = Messages.of(ChatPage.class);
 
+    private volatile dev.bscode.api.tool.RunEdits edits;
+
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC)
+    void setEdits(dev.bscode.api.tool.RunEdits value) { edits = value; }
+    void unsetEdits(dev.bscode.api.tool.RunEdits value) { if (edits == value) edits = null; }
+    dev.bscode.api.tool.RunEdits edits() { return edits; }
+
     private final AtomicReference<AgentService> agent = new AtomicReference<>();
     private final AtomicReference<ConversationStore> store = new AtomicReference<>();
     private final AtomicReference<ProjectStore> projects = new AtomicReference<>();

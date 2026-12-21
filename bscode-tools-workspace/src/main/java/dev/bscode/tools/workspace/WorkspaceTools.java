@@ -105,6 +105,8 @@ public class WorkspaceTools implements ToolProvider {
     /** Static: Settings → Network restarts this with the new proxy variables. */
     @Reference
     NetworkService network;
+    @Reference
+    WorkspaceHistory history;
     private volatile WorkspaceConfig config;
 
     @Activate
@@ -153,8 +155,8 @@ public class WorkspaceTools implements ToolProvider {
                 case "read_file" -> ToolResult.ok(FileTools.read(ws, args));
                 case "list_files" -> ToolResult.ok(FileTools.list(ws, args));
                 case "search_files" -> ToolResult.ok(FileTools.search(ws, args));
-                case "edit_file" -> ToolResult.ok(FileTools.apply(FileTools.planEdit(ws, args)));
-                case "write_file" -> ToolResult.ok(FileTools.apply(FileTools.planWrite(ws, args)));
+                case "edit_file" -> ToolResult.ok(history.apply(context.runId(), ws, FileTools.planEdit(ws, args)));
+                case "write_file" -> ToolResult.ok(history.apply(context.runId(), ws, FileTools.planWrite(ws, args)));
                 case "run_command" -> runCommand(ws, args);
                 default -> ToolResult.error("Unknown tool: " + call.name());
             };

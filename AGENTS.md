@@ -31,6 +31,14 @@ code, establish the actual behavior and distinguish it from the intended design.
 - Keep agent modes and approval enforcement intact. `PLAN` offers only read-only tools;
   `ACCEPT_EDITS` bypasses approval only for `EDIT`; commands still require approval.
 - Add database migrations rather than rewriting released ones. Use each feature's storage API.
+- Conversation search is SQL substring search with project scoping; keep wildcard escaping and
+  pagination correct if changing it.
+- Undo is whole-run, session-local and conservative: file tools only, no shell-command undo;
+  refuse restoration when any tracked file changed after the run.
+- FileInstall owns plugin lifecycle. Plugin manager writes only `plugins/`, validates bundle
+  identity/version and signed repository content, and must not load bundles directly.
+- Packaged launches may have read-only installation files. Keep writable user `conf/` and
+  `plugins/` seeding idempotent and preserve user removals.
 
 ## Working commands
 

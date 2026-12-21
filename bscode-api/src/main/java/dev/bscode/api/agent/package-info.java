@@ -1,6 +1,6 @@
 /** The agent loop: model + tools, with user approval. */
 @Export
-@Version("1.1.0")
+@Version("1.2.0")
 package dev.bscode.api.agent;
 
 import org.osgi.annotation.bundle.Export;

@@ -99,6 +99,11 @@
     <module>bscode-ui-settings-i18n</module>
     <module>bscode-ui-connections</module>
     <module>bscode-ui-connections-i18n</module>
+    <module>bscode-plugin-api</module>
+    <module>bscode-plugin-manager</module>
+    <module>bscode-plugin-manager-i18n</module>
+    <module>bscode-ui-plugins</module>
+    <module>bscode-ui-plugins-i18n</module>
     <module>bscode-launcher</module>
     <module>bscode-dist</module>
   </modules>
@@ -136,6 +141,12 @@
       <dependency><groupId>org.junit</groupId><artifactId>junit-bom</artifactId><version>${junit.version}</version><type>pom</type><scope>import</scope></dependency>
 
       <!-- Our own bundles -->
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-plugins</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-plugins-i18n</artifactId><version>${project.version}</version></dependency>
+
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown</artifactId><version>${project.version}</version></dependency>

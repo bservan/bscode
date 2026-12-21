@@ -1,5 +1,5 @@
 /** Saved conversations, independent of where and how they are stored. */
-@Version("1.1.0")
+@Version("1.2.0")
 @Export
 package dev.bscode.conversation;
 

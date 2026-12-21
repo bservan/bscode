@@ -61,6 +61,13 @@ public interface ConversationStore {
      */
     Page<ConversationSummary> list(PageRequest page, Path workspace);
 
+    /**
+     * Literal substring search in titles and message text within one workspace (null: no project).
+     * Blank queries list the workspace. Case folding follows the database's LOWER implementation.
+     * Results are distinct conversations, newest first. @since 1.2
+     */
+    Page<ConversationSummary> search(String query, PageRequest page, Path workspace);
+
     /** A conversation with its messages; empty when there is none with this id. */
     Optional<Conversation> load(String id);
 

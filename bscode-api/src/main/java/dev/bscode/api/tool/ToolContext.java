@@ -8,7 +8,12 @@ import java.util.Optional;
  *
  * @param workspace the project folder the agent works in (absolute, real path), or null in a plain chat
  */
-public record ToolContext(Path workspace) {
+public record ToolContext(Path workspace, String runId) {
+
+    /** Context without run tracking, for callers outside the agent loop. */
+    public ToolContext(Path workspace) {
+        this(workspace, null);
+    }
 
     /** A plain chat: no project. */
     public static final ToolContext NONE = new ToolContext(null);

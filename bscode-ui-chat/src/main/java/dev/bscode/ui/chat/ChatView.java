@@ -122,6 +122,9 @@ final class ChatView {
     private final List<ChatMessage> history = new ArrayList<>();
     private final Map<String, VBox> toolCards = new HashMap<>();
     private AgentRun currentRun;
+    private String undoRun;
+    private boolean undoing;
+    private final Button undoButton = Texts.bind(Ui.ghost(""), MSG, "chat.undo");
     private MarkdownView currentAssistant;
     private Node thinking;
     private int conversationId;
@@ -203,8 +206,10 @@ final class ChatView {
         modeBox.setConverter(modeNames());
         modeBox.setTooltip(Texts.tooltip(MSG, "chat.mode.tooltip"));
         setShown(modeBox, false);
+        undoButton.setDisable(true);
+        undoButton.setOnAction(e -> undoEdits());
         HBox composerBar = new HBox(8, Texts.bind(Ui.caption(""), MSG, "chat.input.hint"), Ui.hspacer(),
-                modeBox, sendButton);
+                modeBox, undoButton, sendButton);
         composerBar.setAlignment(Pos.CENTER_LEFT);
         composerBar.setPadding(new Insets(0, 0, 0, 8));
         VBox composer = new VBox(4, input, composerBar);
@@ -325,6 +330,8 @@ final class ChatView {
     // ---- conversation -------------------------------------------------------------------------
 
     private void newChat() {
+        undoRun = null;
+        undoButton.setDisable(true);
         if (currentRun != null) {
             currentRun.cancel();
         }
@@ -491,6 +498,7 @@ final class ChatView {
     }
 
     private void send() {
+        if (undoing) return;
         String text = input.getText().strip();
         if (text.isEmpty()) {
             return;
@@ -523,7 +531,53 @@ final class ChatView {
                 steps, workspace, runMode, workspace == null ? null : projectInstructions()), new Listener(steps));
     }
 
+    private void undoEdits() {
+        var edits = page.edits();
+        String id = undoRun;
+        if (edits == null || id == null || currentRun != null) return;
+        if (!dev.bscode.ui.kit.Dialogs.confirm(root, MSG.get("chat.undo"), MSG.get("chat.undo.confirm"),
+                MSG.get("chat.undo"), true)) return;
+        int conversation = conversationId;
+        undoing = true;
+        setBusy(true);
+        sendButton.setDisable(true);
+        page.background(() -> {
+            String message;
+            boolean failed;
+            try {
+                var conflicts = edits.undo(id);
+                failed = !conflicts.isEmpty();
+                message = failed ? MSG.get("chat.undo.conflicts", String.join(", ", conflicts))
+                        : MSG.get("chat.undo.done");
+            } catch (Exception ex) {
+                failed = true;
+                message = MSG.get("chat.undo.failed", describe(ex));
+            }
+            String shown = message;
+            boolean error = failed;
+            Platform.runLater(() -> {
+                if (disposed) return;
+                if (conversation == conversationId) {
+                    addNote(shown, error);
+                    if (!error) {
+                        // Tell the next model turn that its earlier file results no longer describe the disk.
+                        history.add(ChatMessage.user("I undid the previous run's tracked file edits. Read the files again before editing."));
+                        save();
+                        undoRun = null;
+                    }
+                    gitBadge.refresh();
+                    loadInstructions();
+                }
+                undoing = false;
+                sendButton.setDisable(false);
+                setBusy(false);
+            });
+        });
+    }
+
     private void setBusy(boolean busy) {
+        var edits = page.edits();
+        undoButton.setDisable(busy || undoRun == null || edits == null || !edits.available(undoRun));
         sendButton.setGraphic(Icons.icon(busy ? Icons.STOP : Icons.SEND, 16));
         sendButton.setTooltip(new Tooltip(busy ? MSG.get("chat.stop") : MSG.get("chat.send")));
         modelBox.setDisable(busy);
@@ -610,6 +664,8 @@ final class ChatView {
                     if (!changes.isEmpty()) {
                         addChanges(changes);
                     }
+                    // Capture the run id before clearing the active run; it backs the Undo action.
+                    undoRun = currentRun == null ? null : currentRun.id();
                     loadInstructions(); // the run may have changed them
                     gitBadge.refresh();
                 }

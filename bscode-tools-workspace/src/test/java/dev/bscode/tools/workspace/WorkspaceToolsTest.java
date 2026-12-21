@@ -52,6 +52,7 @@ class WorkspaceToolsTest {
     void start() {
         tools = new WorkspaceTools();
         tools.network = network;
+        tools.history = new WorkspaceHistory();
         tools.activate(config(Map.of()));
         context = new ToolContext(project);
     }

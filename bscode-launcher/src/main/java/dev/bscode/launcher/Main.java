@@ -51,6 +51,11 @@ public final class Main {
         Path data = Path.of(System.getProperty("bscode.data",
                 Path.of(System.getProperty("user.home"), ".bscode").toString())).toAbsolutePath().normalize();
 
+        Path installation = home;
+        if (Boolean.getBoolean("bscode.packaged")) {
+            home = UserHome.prepare(installation, data);
+        }
+
         Map<String, String> config = new HashMap<>();
         config.put(Constants.FRAMEWORK_STORAGE, data.resolve("osgi-cache").toString());
         // conf/ and plugins/ are the source of truth: start from a clean cache every launch.
@@ -73,7 +78,7 @@ public final class Main {
         Framework framework = factory.newFramework(config);
         framework.init();
 
-        installAndStart(framework.getBundleContext(), home.resolve("bundles"));
+        installAndStart(framework.getBundleContext(), installation.resolve("bundles"));
         framework.start();
         reportProblems(framework.getBundleContext());
 

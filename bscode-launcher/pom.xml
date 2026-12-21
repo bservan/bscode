@@ -24,7 +24,7 @@
         <artifactId>maven-jar-plugin</artifactId>
         <configuration combine.self="override">
           <archive>
-            <manifest><mainClass>dev.bscode.launcher.Main</mainClass></manifest>
+            <manifest><mainClass>dev.bscode.launcher.Main</mainClass><addClasspath>true</addClasspath></manifest>
           </archive>
         </configuration>
       </plugin>

@@ -25,6 +25,7 @@ import each other's implementation. README has the full module inventory.
 | Persistence | `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`; `bscode-conversation-api` / `-store`, `bscode-project-api` / `-store` |
 | Shared UI | `bscode-ui-kit`, `bscode-ui-shell`, `bscode-ui-markdown`, `bscode-diff`, `bscode-ui-diff` |
 | Configuration / cross-cutting | `bscode-ui-settings`, `bscode-ui-connections`, `bscode-i18n`, translation fragments, `bscode-secret-keychain`, `bscode-logging`, `bscode-audit*`, `bscode-process` |
+| Plugin management / packaging | `bscode-plugin-api`, `bscode-plugin-manager`, `bscode-ui-plugins`; `dev/package.py`, `dev/sign-plugin-repository.py`; `bscode-launcher/UserHome` |
 
 ## Startup and live configuration
 
@@ -115,6 +116,29 @@ failures; SQLite defaults include WAL. SQL portability is intended, but tests us
 Its migrations currently cover initial tables, provider data, and workspace association.
 Projects have their own database/service. UI references to stores are optional so chat can
 continue without persistence.
+
+Conversation search is implemented as a paged SQL query over title and message content, with
+literal wildcard escaping and workspace filtering. It deliberately remains a substring search;
+full-text indexing is still a possible later optimization.
+
+Workspace edits carry a run id through `ToolContext`. `WorkspaceHistory` records the original
+and final UTF-8 file contents for a bounded number of runs, and exposes `RunEdits` to the chat.
+Undo is whole-run and preflighted: if any tracked file no longer matches the agent's final
+content, nothing in that run is restored. History is process-local and disappears on bundle
+shutdown; commands are not undoable.
+
+`bscode-plugin-manager` owns validation and writes only the configured `plugins/` directory;
+FileInstall remains the component that loads/unloads bundles. Local JARs are inspected for
+identity/version, core bundle IDs are protected, upgrades cannot downgrade, and writes are
+staged before an atomic move. Signed repositories require an HTTPS URL and Ed25519 public key;
+the signed catalog and each signed JAR are checked, including bundle identity and version.
+`bscode-ui-plugins` exposes local and repository actions asynchronously with confirmations.
+
+`dev/package.py` stages only the launcher/Felix jars as jpackage input and carries OSGi bundles,
+plugins, configuration and JavaFX as application content. `bscode.packaged=true` makes the
+launcher seed editable `conf/` and `plugins/` once under `<data>/app`; later launches preserve
+user edits/removals. The script selects Linux, Windows or macOS package formats based on the
+host; native installers must be built on their target OS.
 
 The shell displays `UiContribution` services. Its manually registered `Navigator` avoids a
 service cycle; pages consume it optionally/dynamically. Shared `Fx`, `Ui`, `Styles`, `Dialogs`,

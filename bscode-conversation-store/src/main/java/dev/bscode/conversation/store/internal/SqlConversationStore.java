@@ -123,6 +123,26 @@ public class SqlConversationStore implements ConversationStore {
     }
 
     @Override
+    public Page<ConversationSummary> search(String query, PageRequest page, Path workspace) {
+        if (query == null || query.isBlank()) {
+            return list(page, workspace);
+        }
+        String pattern = "%" + query.strip().replace("!", "!!").replace("%", "!%")
+                .replace("_", "!_") + "%";
+        String sql = SUMMARY + " WHERE " + (workspace == null ? "c.workspace IS NULL" : "c.workspace = ?")
+                + " AND (LOWER(c.title) LIKE LOWER(?) ESCAPE '!' OR EXISTS"
+                + " (SELECT 1 FROM message m WHERE m.conversation_id = c.id"
+                + " AND LOWER(m.content) LIKE LOWER(?) ESCAPE '!'))"
+                + " ORDER BY c.updated_at DESC, c.id LIMIT ? OFFSET ?";
+        List<Object> args = new ArrayList<>();
+        if (workspace != null) {
+            args.add(workspace.toString());
+        }
+        args.addAll(List.of(pattern, pattern, page.limit() + 1, page.offset()));
+        return Page.of(db.read(s -> s.query(sql, SqlConversationStore::summary, args.toArray())), page);
+    }
+
+    @Override
     public Optional<Conversation> load(String id) {
         return db.read(s -> s.queryOne(SUMMARY + " WHERE c.id = ?", SqlConversationStore::summary, id)
                 .map(summary -> new Conversation(summary, messages(s, id))));

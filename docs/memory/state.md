@@ -24,17 +24,27 @@ external service was run; existing target artifacts are not evidence of fresh ve
   new issues and new pull/merge requests. These latest features already exist; do not plan
   them as new work based on older roadmap entries.
 
-## Next work agreed with the user
+## Work implemented on `feat/projects-codex`
 
-As of 2026-12-19, work stays on `feat/projects-codex`; do not merge it into another branch.
-The following items are not started:
+As of 2026-12-21, the four agreed work areas have initial implementations on this branch.
+They are not merged into another branch.
 
-1. Conversation search.
-2. Undoing a run's edits.
-3. A plugin manager page: local plugins first, then a remote repository with signed bundles.
-4. Installers using jpackage; only the Linux installer can be built on this machine.
+- Conversation search: title/message substring search scoped to the selected project, with
+  pagination and a debounced chat history field.
+- Undoing a run's edits: in-memory, bounded per-run snapshots for workspace file tools; undo
+  refuses if a tracked file changed after the run. Shell commands and remote tools are excluded.
+- Plugin manager: a local plugin page, safe FileInstall-staged JAR install/update/removal,
+  and an HTTPS Ed25519-signed repository catalog/download path. The repository format is
+  `index.json` plus `index.json.sig`; `dev/sign-plugin-repository.py` creates publications.
+- Installers: `dev/package.py` builds app images and native packages on the target OS through
+  jpackage. Linux `.deb`/`.rpm` and app-image are supported here; Windows/macOS require their
+  target build environments. Packaged installs seed writable `conf/` and `plugins/` under
+  the user's data directory once, so upgrades preserve local changes.
 
-This is the upcoming work list, not a record of implemented features.
+The implementation is validated by focused Maven tests and a full `mvn -o verify` run on
+2026-12-19/21. A Linux app-image was generated and its launcher contents inspected. A desktop
+smoke launch was attempted under the nested display but the display was unavailable in that
+shell, so no successful JavaFX rendering run is claimed.
 
 ## Known gaps recorded in existing notes
 
