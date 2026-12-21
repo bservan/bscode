@@ -9,6 +9,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Conversation search in the history panel, project-scoped and paged across titles and message text.
+- A conservative Undo action for file edits from the most recent agent run. It restores only when
+  every tracked file still contains the agent's final content; commands are not undoable.
+- Plugin manager bundles and page: local JAR install/update/removal, plus HTTPS Ed25519-signed
+  repository catalogs and bundle downloads. FileInstall remains responsible for loading plugins.
+- `dev/package.py` for jpackage app images and native installers on the target OS. Packaged apps
+  seed editable configuration and plugin folders under user data once.
+
 - Desktop AI client on Java 21, Apache Felix (OSGi) and JavaFX. Every ability is a bundle that can be
   installed, updated or removed while the app runs (drop jars into `plugins/`).
 - API bundle (`bscode-api`) with versioned contracts for model providers, tools, the agent, secrets and

@@ -14,6 +14,9 @@ and plugins you can install, update or remove while the app runs.
 - **Tasks page:** your Jira issues (Cloud or Data Center): details, comments, status changes.
 - **Tools from MCP servers** (local or remote), with ready-made integrations for GitHub, GitLab and
   Atlassian, and an approval for every action that changes something.
+- **Conversation search** across saved titles and messages, scoped to the current project.
+- **Undo** for a run's tracked file edits when the files have not changed since that run.
+- **Plugin manager** for local JARs and verified HTTPS repositories with signed bundles.
 
 Java 21 · OSGi (Apache Felix) · Declarative Services · JavaFX · Maven + bnd
 
@@ -22,6 +25,7 @@ Java 21 · OSGi (Apache Felix) · Declarative Services · JavaFX · Maven + bnd
 ```sh
 mvn clean verify                           # build, unit tests, API baselining
 bscode-dist/target/bscode/bscode.sh        # Windows: bscode.cmd
+python3 dev/package.py                     # native package for this build OS (Linux: .deb by default)
 ```
 
 `verify` also runs API baselining: once a release exists, the build fails when an API package
@@ -79,6 +83,8 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-data-sqlite` | library bundle | The SQLite driver as a `DataSourceFactory`: one file per database in `<data>/db/` |
 | `bscode-conversation-api` | library bundle | `ConversationStore` service and the records it exchanges |
 | `bscode-conversation-store` | core bundle | Keeps conversations in the `conversations` database |
+| `bscode-plugin-api`, `bscode-plugin-manager` | library, core bundle | Validates, installs and removes local plugins; verifies signed remote catalogs and bundles |
+| `bscode-ui-plugins` | core bundle | Plugin manager page for local plugins and signed repositories |
 | `bscode-process` | library bundle | Command-line splitting, stopping a whole process tree, watching what a process starts (`ProcessWatch`), opening web links in the browser (`Browser`) |
 | `bscode-net-api` | library bundle | `NetworkService` (proxy, trusted certificates, connect timeout) and HTTP helpers: retries, server-sent events, status errors |
 | `bscode-net` | library bundle | The `NetworkService` and Settings → Network: system/none/manual proxy, the OS's certificates and extra files |
@@ -115,6 +121,13 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-integration-github`, `-gitlab`, `-atlassian` | plugins | The GitHub, GitLab and Atlassian (Jira, Confluence) MCP servers for the agent |
 | `bscode-launcher` | plain jar | Starts Felix, exports JavaFX packages, installs `bundles/` |
 | `bscode-dist` | assembly | Builds the runnable folder above |
+
+### Packaging
+
+After `mvn clean verify`, run `python3 dev/package.py`. The script builds an app image or the
+native installer supported by the host operating system (`deb`/`rpm` on Linux, `msi`/`exe` on
+Windows, `dmg`/`pkg` on macOS). Packaged launches keep editable configuration and plugins under
+the user's bscode data directory. Build a native installer on its target OS.
 
 ## Rules for bundles (hot-swap)
 
