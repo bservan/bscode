@@ -158,7 +158,7 @@ public class AnthropicProvider extends HttpModelProvider {
      */
     HttpStatusException statusError(AnthropicServiceException e, boolean listing) {
         String body = bodyText(e.body());
-        String detail = errorDetail(body);
+        String detail = statusDetail(e.statusCode(), body);
         String message = listing ? MSG.get("anthropic.models.http", e.statusCode(), detail)
                 : MSG.get("anthropic.chat.http", e.statusCode(), detail);
         return new HttpStatusException(e.statusCode(), message, body);

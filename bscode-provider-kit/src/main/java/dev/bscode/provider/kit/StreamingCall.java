@@ -159,6 +159,10 @@ public abstract class StreamingCall implements Runnable {
             throw new HttpStatusException(provider.effectiveStatus(response.statusCode(), error),
                     provider.chatError(response.statusCode(), error), error);
         }
+        if (HttpModelProvider.looksLikeWebPage(response.headers().firstValue("Content-Type").orElse(""), "")) {
+            body.close(); // a website answered: an empty "answer" would look like success
+            throw provider.webPageError();
+        }
         provider.chatSucceeded();
         return body;
     }
