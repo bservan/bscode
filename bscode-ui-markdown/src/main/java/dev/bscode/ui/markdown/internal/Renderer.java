@@ -337,7 +337,7 @@ public final class Renderer {
                         default -> TextAlignment.LEFT;
                     };
                     flow.setTextAlignment(alignment);
-                    StackPane box = new StackPane(flow);
+                    StackPane box = new Cell(flow);
                     box.setAlignment(Pos.TOP_LEFT);
                     box.getStyleClass().add(cell.isHeader() ? "bs-md-cell-head" : "bs-md-cell");
                     if (cell.isHeader()) {
@@ -361,6 +361,48 @@ public final class Renderer {
             grid.getColumnConstraints().add(constraints);
         }
         return grid;
+    }
+
+    /**
+     * A table cell that never gets narrower than its longest word (up to {@link #LONGEST_WORD_EMS}), or
+     * than its whole text when that is short ({@link #KEEP_WHOLE_EMS}). Without this, a table wider than
+     * the chat had a column squeezed to one letter, its words running down the page letter by letter:
+     * a text flow's own minimum width is about nothing.
+     */
+    static final class Cell extends StackPane {
+        /** Text up to this wide (in ems) stays on one line. */
+        static final double KEEP_WHOLE_EMS = 10;
+        /** A longer word (a URL) wraps inside itself rather than take the whole table. */
+        static final double LONGEST_WORD_EMS = 20;
+
+        private final TextFlow flow;
+        private final Text measure = new Text();
+
+        Cell(TextFlow flow) {
+            super(flow);
+            this.flow = flow;
+        }
+
+        @Override
+        protected double computeMinWidth(double height) {
+            double longestWord = 0;
+            double em = 13;
+            for (Node child : flow.getChildren()) {
+                if (child instanceof Text text) {
+                    em = text.getFont().getSize();
+                    measure.setFont(text.getFont());
+                    for (String word : text.getText().split("\\s+")) {
+                        if (!word.isEmpty()) {
+                            measure.setText(word);
+                            longestWord = Math.max(longestWord, measure.getLayoutBounds().getWidth());
+                        }
+                    }
+                }
+            }
+            double whole = flow.prefWidth(-1);
+            double min = Math.min(whole, Math.max(Math.min(longestWord, LONGEST_WORD_EMS * em), KEEP_WHOLE_EMS * em));
+            return snapSizeX(min) + snappedLeftInset() + snappedRightInset();
+        }
     }
 
     private static String stripEnd(String s) {

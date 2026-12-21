@@ -814,7 +814,16 @@ final class ChatView {
         header.setAlignment(Pos.CENTER_LEFT);
         Label result = Ui.mono(MSG.get("chat.tool.running"));
         result.getStyleClass().add(Styles.MUTED);
-        VBox card = new VBox(6, header, result);
+        // Tool output (file contents with line numbers, command output) keeps its lines: wrapped, they ran
+        // back under the line numbers. Long lines scroll sideways instead.
+        result.setWrapText(false);
+        ScrollPane output = new ScrollPane(result);
+        output.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        output.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        output.setFitToHeight(true);
+        output.minViewportHeightProperty().bind(result.heightProperty());
+        output.prefViewportWidthProperty().bind(result.widthProperty());
+        VBox card = new VBox(6, header, output);
         card.getStyleClass().add("bs-tool");
         card.setMaxWidth(COLUMN_WIDTH * 0.8);
         toolCards.put(call.id(), card);
@@ -828,7 +837,7 @@ final class ChatView {
         if (card == null) {
             return;
         }
-        Label result = (Label) card.getChildren().get(1);
+        Label result = (Label) ((ScrollPane) card.getChildren().get(1)).getContent();
         List<FileDiff> diffs = toolResult.error() ? List.of() : ToolDiffs.in(toolResult.content());
         if (!diffs.isEmpty()) {
             // A tool that changed files: its first line says what, the diff shows how.
@@ -838,13 +847,34 @@ final class ChatView {
             view.setDiffs(diffs);
             card.getChildren().add(view);
         } else {
-            result.setText("→ " + truncate(toolResult.content(), 600));
+            String output = expandTabs(truncate(toolResult.content(), 600));
+            // The arrow goes on a line of its own above output of several lines, which keeps them aligned.
+            result.setText(output.contains("\n") ? "→\n" + output : "→ " + output);
         }
         result.getStyleClass().remove(Styles.MUTED);
         if (toolResult.error()) {
             card.getStyleClass().add("bs-tool-error");
             result.getStyleClass().add(Styles.TEXT_DANGER);
         }
+    }
+
+    /** Tabs as spaces to the next multiple of four: a label shows a tab as a gap of its own choosing. */
+    static String expandTabs(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        int column = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\t') {
+                do {
+                    out.append(' ');
+                    column++;
+                } while (column % 4 != 0);
+            } else {
+                out.append(c);
+                column = c == '\n' ? 0 : column + 1;
+            }
+        }
+        return out.toString();
     }
 
     private void addNote(String text, boolean error) {
