@@ -14,6 +14,13 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 - **Plugin distribution:** both a local `plugins/` folder (Felix FileInstall, done) and a remote
   repository with signed bundles (not built yet).
 - **Integrations go through MCP servers where one exists**; write a native bundle only for deep features.
+- **(2026-12-17) Projects, task and repository pages.** The agent can work in a project folder (read, edit,
+  search files, run commands) like Claude Code or Codex. Approval modes per chat: Ask (default; a diff or
+  the command for each change), Accept edits (`RiskLevel.EDIT` runs without asking, commands still ask),
+  Plan (read-only tools only). Pages for Jira tasks and for GitLab/GitHub repositories (merge requests,
+  branches, issues, PR review with a diff view and an agent review the user edits before posting) use the
+  services' **REST APIs with tokens**, not MCP: an OAuth token made for an MCP server is accepted only
+  there. The agent keeps using the MCP servers.
 
 ## Architecture rules
 
@@ -39,7 +46,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   mechanism over bypassing it (the MCP SDK's `McpJsonMapperSupplier` / `JsonSchemaValidatorSupplier`
   come from `bscode-mcp-json`). Library bundles: `bscode-logging`, `bscode-process`, `bscode-mcp-json`,
   `bscode-audit-api`, `bscode-data-api`, `bscode-data-jdbc`, `bscode-data-sqlite`, `bscode-net-api`,
-  `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`, `bscode-ui-markdown`.
+  `bscode-net`, `bscode-connection-api`, `bscode-provider-kit`, `bscode-kotlin`, `bscode-anthropic-sdk`, `bscode-ui-markdown`, `bscode-diff`,
+  `bscode-ui-diff`, `bscode-git-api`/`bscode-git`, `bscode-jira-api`, `bscode-rest`, `bscode-forge-api`.
 - **Going online.** Build HTTP clients from the `NetworkService` (`bscode-net-api`), never
   `HttpClient.newBuilder()` alone: `newHttpClient()`, or `configure(builder)` for a builder an SDK made;
   other client libraries (OkHttp…) take `proxySelector()`, `sslContext()`/`trustManager()`,
@@ -50,6 +58,11 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   with the new settings. For hand-written HTTP APIs use `dev.bscode.net.http`: `Retries.send` with a
   `RetryPolicy` (only before a stream starts), `ServerSentEvents.read`, and throw `HttpStatusException`
   for error statuses (401/403 then show as "sign-in failed").
+- **REST services with tokens** (Jira, GitHub, GitLab pages) use `bscode-rest`: `RestClient` (GET retried,
+  POST never; 401 forgets a cached sign-in via `CachedAuth`; 400/404/409/422 don't mark the connection
+  failed; `encode()` for path segments), `RestConnection` (status, `whoAmI` for "signed in as"), and
+  `FactoryConfigs` to borrow another bundle's settings (an integration's token) through ConfigAdmin.
+  No sign-in set up = `MissingSignInException` (`dev.bscode.net.http`), shown as its own text.
 - **Connections.** A component that holds a configured endpoint (model server, MCP server, GitLab…) also
   registers a `Connection` (`bscode-connection-api`): `status()` is cheap and never blocks (keep it
   current from real calls), `check()` tests now (blocks), `resourcesTitle()` + `status().resources()`
@@ -118,6 +131,13 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   `secret:<configName>/<attrId>` (OS keychain via the `SecretStore` service) or `env:<NAME>`.
   Resolve them with `SecretRefs.resolve(value, secretStore)`, off the FX thread (the keychain may prompt).
   `SecretStore` is registered only when a keychain exists: always treat it as optional.
+- **Running git.** Read repositories through `GitService` (`bscode-git-api`), never by running git in a
+  feature bundle. Any git command bscode runs passes `-c core.fsmonitor=false`: a folder from elsewhere
+  can name a program in its config that `git status`/`ls-files` would otherwise run. Remote URLs can hold
+  tokens (`https://user:token@host/...`): `GitRemote` drops them; never show or store a URL from git's
+  config without going through it.
+- **Errors shown to people** go through the kit's `Errors.describe(e)`: the message without Java class
+  names, or a translated sentence for the kind of error. Never `getClass().getSimpleName()` in the UI.
 - Every JavaFX dialog/Alert needs an owner: use `Dialogs.confirm/prompt/own` from the kit. Without an
   owner a modal dialog can open **behind** the main window, which then silently ignores all clicks.
 - **UI look.** Build views from the kit (`Ui.primary/secondary/ghost/danger/iconButton`, `Ui.title/heading/
@@ -286,7 +306,29 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     commit/rollback, parameter and column types, concurrent writes, pool limit and timeout, handles
     and release, all against real SQLite files. `bscode-data-sqlite`: file location, pragmas, names.
     `bscode-conversation-store`: on the real stack (data-jdbc over data-sqlite): messages with tool
-    calls round-trip, paging, rename, delete, restart.
+    calls round-trip, paging, rename, delete, restart, listing by project folder, a database from before
+    projects. `bscode-project-store`: reopening, find/rename/remove, restart.
+  - `bscode-tools-workspace`: confinement (`..`, absolute paths, links out, `.git`), reading, listing
+    with and without git, search, edits (unique, ambiguous, CRLF, new files), previews, commands (exit
+    code, time limit and cancel stop the whole tree, output cut, proxy variables). `bscode-diff`: Myers
+    diff, hunks, unified format both ways. `bscode-ui-diff`: the rows a diff is shown as.
+    `bscode-ui-chat`: `ToolDiffs` (a diff a tool reports making vs. one a command printed), what the model
+    hears about the repository. `bscode-git-api`: remote URLs (every form, credentials dropped).
+    `bscode-git`: real repositories (upstream, ahead, renames, detached, a repository's fsmonitor not run).
+  - `bscode-jira`: a `FakeServer` playing Jira Cloud and Data Center (search endpoints, auth headers,
+    details, Atlassian documents both ways, transitions never retried, comments, bad keys refused before
+    sending, errors in Jira's words, a bad search not marking the connection failed), the sign-in chosen
+    (own token, borrowed from an Atlassian integration with an API token, never for Data Center).
+    `bscode-ui-tasks`: status colors, meta line, error texts.
+  - `bscode-rest`: retries (GET only), auth caching and refusal, which statuses mark the connection.
+    `bscode-forge`: a `FakeServer` playing GitHub (and Enterprise's `/api/v3`) and GitLab: lists, details
+    with reviews/notes merged by date, paged files, GitLab's `/diffs` falling back to `/changes`, reviews
+    posted (GitLab: note, then approve), repository paths checked before sending, tokens borrowed from
+    an integration only for the same host, line comments read (outdated ones dropped, GitLab DiffNotes
+    out of the discussion) and posted (GitHub sides, GitLab positions with both numbers on unchanged
+    lines). `bscode-ui-repository`: the review prompt (numbered diff, cut by whole files, the rest named),
+    which host serves a remote, the agent's line comments taken out of its review (code blocks, lines
+    not in the diff), which diff line a comment belongs on. `bscode-ui-diff`: line rows carry their line.
   - `bscode-ui-markdown`: inline styles, links and pictures, block structure (the screenshot's answer,
     code, tables, task lists), block keys while text streams in, copied text (list markers, table
     tabs), word boundaries. The JavaFX rendering itself is checked by hand.
@@ -336,4 +378,29 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    Not yet: syntax highlighting in code blocks, color emoji, auto-scroll while dragging a selection,
    selection across two messages, Markdown in tool results.
 6. Plugin manager page + remote repository with signed bundles.
+6b. Integrations (2026-12-17, branch `feat/integrations`): `bscode-mcp-api` (plugins open remote MCP servers
+   through the host), `bscode-oauth` (MCP-spec OAuth: discovery, DCR, PKCE, loopback, refresh),
+   `bscode-integration-kit`, GitHub (token), GitLab and Atlassian Cloud (OAuth or tokens). Tested against
+   fakes only. Not yet: Jira/Confluence Data Center (native REST + PAT).
+8. Projects (branch `feat/projects`), in order: ~~agent modes, tool context, previews~~; ~~workspace tools
+   plugin~~; ~~project store + conversations tied to a project folder~~; ~~UI: project picker in the chat,
+   mode switch (per chat, Ask on every new one), approval with a diff view, diffs in tool cards,
+   changed-files summary, `AGENTS.md`/`CLAUDE.md` as instructions~~ (all done 2026-12-17); ~~git awareness:
+   `GitService` (status, branch, upstream, remotes), `RepositoryRef` (host + path of a remote), a badge in
+   the chat, the repository in the model's instructions~~ (done 2026-12-19). Not yet: the project folder's own settings (rename from the UI), undo of a run's edits.
+   A result counts as a change when it is one summary line followed by a unified diff (`ToolDiffs`).
+9. ~~Jira tasks page~~ (done 2026-12-19: `bscode-jira-api` (`JiraSite`), `bscode-jira` (one site per
+   configuration, REST v3 for Cloud with Atlassian documents converted to Markdown, v2 for Data Center;
+   Cloud borrows the Atlassian integration's email + API token when it has none), `bscode-ui-tasks`:
+   the issues a JQL search finds, details, status changes, comments). Tested against fakes only.
+10. ~~Repository page~~ (done 2026-12-19: `bscode-forge-api` (`CodeHost`), `bscode-forge` (GitHub and
+   GitHub Enterprise, GitLab; REST with a token of their own or borrowed from the GitHub/GitLab
+   integration), `bscode-ui-repository`: the project's pull/merge requests with conversation, a diff view
+   and a review the agent drafts in Plan mode and the user edits and posts (comment, approve, request
+   changes); branches; issues. The chat's git badge opens it). Tested against fakes only.
+   Line comments (done 2026-12-19): shown under their lines in the diff, added by clicking a line, and
+   suggested by the agent (the prompt numbers every diff line; the model writes `## Line comments` /
+   `### path:LINE`, `-LINE` for a removed line, and entries naming no diff line stay in the text). GitHub
+   posts them in the one review; GitLab as a discussion each, placed with the MR's `diff_refs`.
+   Replies, suggestions, merging, new issues and PRs (done 2026-12-19). Not yet: applying a suggestion from bscode.
 7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).

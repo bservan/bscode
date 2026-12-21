@@ -1,6 +1,7 @@
 package dev.bscode.ui.chat;
 
 import java.lang.System.Logger;
+import java.nio.file.Path;
 import java.lang.System.Logger.Level;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,6 +35,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Priority;
+import javafx.geometry.Pos;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.Subscription;
 
@@ -58,8 +61,13 @@ final class ConversationList {
     private final VBox root;
     private final Subscription languageSubscription;
 
+    private final javafx.scene.control.TextField search = new javafx.scene.control.TextField();
+    private final javafx.animation.PauseTransition debounce =
+            new javafx.animation.PauseTransition(javafx.util.Duration.millis(250));
     private int limit = PAGE;
     private int generation;
+    /** The project folder whose conversations are listed; null: those without one. */
+    private Path workspace;
     /** The conversation shown in the chat, or null for a new one. */
     private String current;
     private boolean updating;
@@ -68,7 +76,8 @@ final class ConversationList {
     private String failure;
     private volatile boolean disposed;
 
-    ConversationList(ChatPage page, Consumer<ConversationSummary> onOpen, Consumer<String> onDeleted) {
+    /** @param onHide the panel's close button was pressed */
+    ConversationList(ChatPage page, Consumer<ConversationSummary> onOpen, Consumer<String> onDeleted, Runnable onHide) {
         this.page = page;
         this.onOpen = onOpen;
         this.onDeleted = onDeleted;
@@ -99,7 +108,22 @@ final class ConversationList {
         status.getStyleClass().add(Styles.TEXT_DANGER);
         show(status, false);
 
-        root = new VBox(10, Texts.bind(Ui.heading(""), MSG, "chat.history.title"), list, more, status);
+        Button hide = Ui.iconButton(Icons.CLOSE, "");
+        hide.setTooltip(Texts.tooltip(MSG, "chat.history.hide"));
+        hide.accessibleTextProperty().bind(Texts.text(MSG, "chat.history.hide"));
+        hide.setOnAction(e -> onHide.run());
+        hide.setFocusTraversable(false); // the first control of the page: a stray Enter must not close it (Ctrl+B does)
+        HBox header = new HBox(8, Texts.bind(Ui.heading(""), MSG, "chat.history.title"), Ui.hspacer(), hide);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Texts.prompt(search, MSG, "chat.history.search");
+        search.accessibleTextProperty().bind(Texts.text(MSG, "chat.history.search"));
+        debounce.setOnFinished(e -> reload());
+        search.textProperty().addListener((o, before, now) -> {
+            generation++; // invalidate any result while waiting for the next query
+            limit = PAGE;
+            debounce.playFromStart();
+        });
+        root = new VBox(10, header, search, list, more, status);
         root.getStyleClass().add("bs-subnav");
         root.setPrefWidth(250);
         root.setMinWidth(200);
@@ -117,6 +141,7 @@ final class ConversationList {
 
     void dispose() {
         disposed = true;
+        debounce.stop();
         languageSubscription.unsubscribe();
     }
 
@@ -126,8 +151,17 @@ final class ConversationList {
         selectCurrent();
     }
 
+    /** Lists the conversations of another project folder (null: those without one). */
+    void setWorkspace(Path folder) {
+        workspace = folder;
+        limit = PAGE;
+        current = null;
+        reload();
+    }
+
     /** Loads the list again (FX thread). */
     void reload() {
+        int request = ++generation;
         ConversationStore store = page.store();
         available = store != null;
         if (store == null) {
@@ -136,11 +170,12 @@ final class ConversationList {
             updatePlaceholder();
             return;
         }
-        int request = ++generation;
+        String query = search.getText();
         int size = limit;
+        Path folder = workspace;
         page.background(() -> {
             try {
-                Page<ConversationSummary> loaded = store.list(PageRequest.first(size));
+                Page<ConversationSummary> loaded = store.search(query, PageRequest.first(size), folder);
                 fx(() -> {
                     if (request == generation) {
                         failure = null;
@@ -181,7 +216,8 @@ final class ConversationList {
         } else if (failure != null) {
             placeholder.setText(MSG.get("chat.history.failed", failure));
         } else {
-            placeholder.setText(MSG.get("chat.history.empty"));
+            placeholder.setText(search.getText().isBlank() ? MSG.get("chat.history.empty")
+                    : MSG.get("chat.history.no.matches"));
         }
     }
 

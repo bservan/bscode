@@ -9,6 +9,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A desktop and window icon and an animated startup screen that closes when the main window opens.
+
+- Files page with a project tree, new files and folders, tabbed UTF-8 editing, find next,
+  keyboard save, unsaved-change prompts and checks for external modifications.
+
+- Conversation search in the history panel, project-scoped and paged across titles and message text.
+- A conservative Undo action for the file edits of agent runs. Each press undoes the most recent run
+  that still has edits, so pressing again goes back one more run; files the run created are deleted,
+  and so are the folders it created when nothing else was put in them. It restores only when every
+  tracked file still contains the agent's final content; commands are not undoable. The next request
+  tells the model its earlier file results no longer hold (the conversation itself gets no message).
+- Plugin manager bundles and page: local JAR install/update/removal, plus HTTPS Ed25519-signed
+  repository catalogs and bundle downloads. FileInstall remains responsible for loading plugins.
+  Plugins are listed by name ("Integration · GitHub", never the bundle name), without their
+  translation packs, which are removed together with their plugin; the list follows each plugin's
+  state as it loads. A jar in `plugins/` that isn't a plugin is skipped (and logged) instead of
+  hiding the others. Signed catalogs may name their plugins (`dev/sign-plugin-repository.py` writes
+  each jar's name). `dev.bscode.plugin` 1.1 (`Plugin.host`, `PluginRelease.name`).
+- `dev/package.py` for jpackage app images and native installers on the target OS. Packaged apps
+  seed editable configuration and plugin folders under user data once.
+
 - Desktop AI client on Java 21, Apache Felix (OSGi) and JavaFX. Every ability is a bundle that can be
   installed, updated or removed while the app runs (drop jars into `plugins/`).
 - API bundle (`bscode-api`) with versioned contracts for model providers, tools, the agent, secrets and
@@ -83,6 +104,53 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the app runs. Text sent to the model stays in English.
 - Unit tests (JUnit 6) for the API, the agent loop, every model provider (against local fake servers), settings files,
   themes, the MCP host, logging, the audit log and the keychain service.
+- Projects: choose a folder in the chat's project menu and the agent works in it, like a coding
+  agent. It can read, list (following `.gitignore`), search, edit and write the files there (never
+  outside the folder, nor in `.git`) and run commands with a time limit. Every chat chooses how freely
+  it acts: Ask before changes (the default; each edit shows its diff, each command its command line),
+  Accept edits (file changes run without asking, commands still ask) or Plan (read only). Tool cards
+  show the diff of each change, and a summary lists the files a run changed. The project's `AGENTS.md`
+  or `CLAUDE.md` is passed to the model. Recent projects are remembered, and each project has its own
+  list of chats (`bscode-project-api`, `bscode-project-store`, `bscode-tools-workspace`).
+- Git awareness: in a project that is a git repository, the chat shows the branch, changed files and
+  commits to push or pull (details and remotes in its tooltip), and the agent is told the same.
+  bscode only reads repositories, never takes git's lock, and doesn't run programs a repository's
+  configuration names (`bscode-git-api`, `bscode-git`).
+- Tasks page: the Jira issues assigned to you (or any JQL search), with their description, comments
+  and status; change an issue's status along its workflow, comment on it, or open it in the browser.
+  Works with Jira Cloud (Atlassian email + API token, or the Atlassian integration's when it signs in with
+  an API token) and Jira Data Center or Server (personal access token), over their REST APIs. Each site
+  has its own settings and Connections card; a refused sign-in says where to fix it (`bscode-jira-api`,
+  `bscode-jira`, `bscode-ui-tasks`).
+- Repository page: for a project whose git remote is on GitHub (or GitHub Enterprise) or GitLab, its
+  pull or merge requests (description, comments and reviews, the changed files as a diff), branches
+  (default, protected, the one checked out) and issues. Review a pull request with the agent: it reads
+  the changes, and the project's code if it needs to, without changing anything, and drafts a review that
+  you edit and post as a comment, approval or change request (after a confirmation). Comments on lines:
+  those already posted show under their lines in the diff; click a line to add one, and the agent
+  suggests its own on the lines it means. They are posted with the review. Accounts are set up in
+  Settings (a token, or the GitHub/GitLab integration's); the page offers to add one when a repository's
+  host has none. Clicking the chat's git badge opens it (`bscode-forge-api`, `bscode-forge`,
+  `bscode-ui-repository`, on the new REST library `bscode-rest`, which the Jira plugin now uses too).
+- Repository page: reply in a thread of line comments; suggest a change on a line (a `suggestion` block
+  the author applies with one click; the agent may write them too, and posted ones show as "Suggested
+  change"); merge an open pull/merge request (merge commit, squash, or rebase on GitHub) after a
+  confirmation; open new issues and pull/merge requests (branches offered, draft option). `CodeHost`
+  1.1 (`reply`, `merge`, `createChangeRequest`, `createIssue`), `RestClient.put`.
+- Tab panes follow the theme (an accent line under the chosen tab).
+- The main window's navigation is a narrow bar of page icons (their names in tooltips, the page shown
+  marked by an accent line), with the light/dark switch at the bottom: the pages get the room the
+  labelled sidebar took. The chat's Conversations panel can be closed (its × button, the panel button
+  in the chat's top bar, or Ctrl+B / Cmd+B).
+- Settings no longer shows which plugin (bundle) an entry comes from; the GitHub, GitLab and Atlassian
+  integrations' entries are named "… (agent tools)" to tell them apart from the repository pages' accounts.
+- Errors are shown in plain words, never as a Java class name: "Couldn't connect to the server." instead
+  of "ConnectException" (Connections, chat, repository, tasks and settings pages; `Errors` in the UI kit).
+- Diff view (`bscode-ui-diff`, on the `bscode-diff` library): line numbers, added and removed lines,
+  hunks, several files, in the theme's colors; the context menu copies the diff.
+- Integrations with GitHub, GitLab and Atlassian Cloud (Jira, Confluence) through their MCP servers,
+  with tokens or OAuth sign-in (discovery, client registration, PKCE, refresh), each a plugin with its
+  own Connections card and Sign in / Sign out (`bscode-integration-*`, `bscode-oauth`).
 - API baselining in the build: once a release exists, changing an API without the matching version
   bump fails the build.
 

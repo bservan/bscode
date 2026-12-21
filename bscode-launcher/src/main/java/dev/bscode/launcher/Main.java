@@ -37,6 +37,15 @@ public final class Main {
     }
 
     public static void main(String[] args) throws Exception {
+        try {
+            launch();
+        } catch (Exception | Error failure) {
+            javafx.application.Platform.exit();
+            throw failure;
+        }
+    }
+
+    private static void launch() throws Exception {
         // The JDK reads this once, when the default ProxySelector is first used: set it before anything
         // goes online, so that Settings → Network → "system" follows the OS proxy settings.
         if (System.getProperty("java.net.useSystemProxies") == null) {
@@ -51,12 +60,20 @@ public final class Main {
         Path data = Path.of(System.getProperty("bscode.data",
                 Path.of(System.getProperty("user.home"), ".bscode").toString())).toAbsolutePath().normalize();
 
+        Path installation = home;
+        Path artwork = installation.resolve("artwork");
+        StartupScreen.show(artwork);
+        if (Boolean.getBoolean("bscode.packaged")) {
+            home = UserHome.prepare(installation, data);
+        }
+
         Map<String, String> config = new HashMap<>();
         config.put(Constants.FRAMEWORK_STORAGE, data.resolve("osgi-cache").toString());
         // conf/ and plugins/ are the source of truth: start from a clean cache every launch.
         config.put(Constants.FRAMEWORK_STORAGE_CLEAN, Constants.FRAMEWORK_STORAGE_CLEAN_ONFIRSTINIT);
         config.put(Constants.FRAMEWORK_SYSTEMPACKAGES_EXTRA, javafxPackages());
         config.put("bscode.home", home.toString());
+        config.put("bscode.icon", artwork.resolve("bscode.png").toUri().toString());
         config.put("bscode.data", data.toString());
         // FileInstall's main watcher reads conf/; conf/org.apache.felix.fileinstall-plugins.cfg adds plugins/.
         config.put("felix.fileinstall.dir", home.resolve("conf").toString());
@@ -73,7 +90,7 @@ public final class Main {
         Framework framework = factory.newFramework(config);
         framework.init();
 
-        installAndStart(framework.getBundleContext(), home.resolve("bundles"));
+        installAndStart(framework.getBundleContext(), installation.resolve("bundles"));
         framework.start();
         reportProblems(framework.getBundleContext());
 

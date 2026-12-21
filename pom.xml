@@ -25,10 +25,27 @@
     <module>bscode-data-sqlite</module>
     <module>bscode-conversation-api</module>
     <module>bscode-conversation-store</module>
+    <module>bscode-project-api</module>
+    <module>bscode-project-store</module>
+    <module>bscode-git-api</module>
+    <module>bscode-git</module>
+    <module>bscode-rest</module>
+    <module>bscode-jira-api</module>
+    <module>bscode-jira</module>
+    <module>bscode-jira-i18n</module>
+    <module>bscode-ui-tasks</module>
+    <module>bscode-ui-tasks-i18n</module>
+    <module>bscode-forge-api</module>
+    <module>bscode-forge</module>
+    <module>bscode-forge-i18n</module>
+    <module>bscode-ui-repository</module>
+    <module>bscode-ui-repository-i18n</module>
     <module>bscode-ui-kit</module>
     <module>bscode-ui-kit-i18n</module>
     <module>bscode-ui-markdown</module>
     <module>bscode-ui-markdown-i18n</module>
+    <module>bscode-ui-diff</module>
+    <module>bscode-ui-diff-i18n</module>
     <module>bscode-core-agent</module>
     <module>bscode-core-agent-i18n</module>
     <module>bscode-kotlin</module>
@@ -48,15 +65,30 @@
     <module>bscode-provider-anthropic</module>
     <module>bscode-provider-anthropic-i18n</module>
     <module>bscode-tools-basic</module>
+    <module>bscode-tools-workspace</module>
+    <module>bscode-tools-workspace-i18n</module>
     <module>bscode-net-api</module>
     <module>bscode-net</module>
     <module>bscode-net-i18n</module>
     <module>bscode-connection-api</module>
     <module>bscode-process</module>
+    <module>bscode-diff</module>
     <module>bscode-process-i18n</module>
     <module>bscode-mcp-json</module>
+    <module>bscode-mcp-api</module>
+    <module>bscode-oauth-api</module>
+    <module>bscode-oauth</module>
+    <module>bscode-oauth-i18n</module>
     <module>bscode-mcp-host</module>
     <module>bscode-mcp-host-i18n</module>
+    <module>bscode-integration-kit</module>
+    <module>bscode-integration-kit-i18n</module>
+    <module>bscode-integration-atlassian</module>
+    <module>bscode-integration-atlassian-i18n</module>
+    <module>bscode-integration-gitlab</module>
+    <module>bscode-integration-gitlab-i18n</module>
+    <module>bscode-integration-github</module>
+    <module>bscode-integration-github-i18n</module>
     <module>bscode-ui-shell</module>
     <module>bscode-ui-shell-i18n</module>
     <module>bscode-ui-chat</module>
@@ -67,6 +99,13 @@
     <module>bscode-ui-settings-i18n</module>
     <module>bscode-ui-connections</module>
     <module>bscode-ui-connections-i18n</module>
+    <module>bscode-plugin-api</module>
+    <module>bscode-plugin-manager</module>
+    <module>bscode-plugin-manager-i18n</module>
+    <module>bscode-ui-plugins</module>
+    <module>bscode-ui-files</module>
+    <module>bscode-ui-files-i18n</module>
+    <module>bscode-ui-plugins-i18n</module>
     <module>bscode-launcher</module>
     <module>bscode-dist</module>
   </modules>
@@ -104,10 +143,20 @@
       <dependency><groupId>org.junit</groupId><artifactId>junit-bom</artifactId><version>${junit.version}</version><type>pom</type><scope>import</scope></dependency>
 
       <!-- Our own bundles -->
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-files</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-files-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-plugins</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-plugins-i18n</artifactId><version>${project.version}</version></dependency>
+
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>org.commonmark</groupId><artifactId>commonmark</artifactId><version>${commonmark.version}</version></dependency>
       <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-tables</artifactId><version>${commonmark.version}</version></dependency>
       <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-gfm-strikethrough</artifactId><version>${commonmark.version}</version></dependency>
@@ -135,6 +184,21 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-anthropic</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-anthropic-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-diff</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-workspace</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-workspace-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-kit</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-kit-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-atlassian</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-atlassian-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-gitlab</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-gitlab-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-github</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-github-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><version>${project.version}</version></dependency>
@@ -167,6 +231,21 @@
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-sqlite</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-api</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-store</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-store</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-rest</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-tasks</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-tasks-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge-i18n</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-repository</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-repository-i18n</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.bscode</groupId><artifactId>bscode-launcher</artifactId><version>${project.version}</version></dependency>

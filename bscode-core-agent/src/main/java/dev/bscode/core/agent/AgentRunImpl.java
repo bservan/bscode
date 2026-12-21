@@ -25,7 +25,10 @@ import dev.bscode.api.model.ChatResult;
 import dev.bscode.api.model.ModelProvider;
 import dev.bscode.audit.AuditCategories;
 import dev.bscode.audit.AuditEvent;
+import dev.bscode.api.agent.AgentMode;
 import dev.bscode.api.tool.RiskLevel;
+import dev.bscode.api.tool.ToolContext;
+import dev.bscode.api.tool.ToolPreview;
 import dev.bscode.api.tool.ToolCall;
 import dev.bscode.api.tool.ToolProvider;
 import dev.bscode.api.tool.ToolResult;
@@ -40,6 +43,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
     private record BoundTool(ToolSpec spec, ToolProvider provider) {
     }
 
+    private final String id = java.util.UUID.randomUUID().toString();
     private final AgentRequest request;
     private final AgentListener listener;
     private final AgentServiceImpl service;
@@ -85,7 +89,12 @@ final class AgentRunImpl implements AgentRun, Runnable {
     }
 
     private AgentOutcome loop(List<ChatMessage> added) throws Exception {
-        List<ChatMessage> conversation = new ArrayList<>(request.history());
+        List<ChatMessage> conversation = new ArrayList<>();
+        String system = systemPrompt();
+        if (system != null) {
+            conversation.add(ChatMessage.system(system)); // for the model only; not part of the result
+        }
+        conversation.addAll(request.history());
         String providerId = request.model().providerId();
 
         for (int step = 1; step <= request.maxSteps(); step++) {
@@ -124,17 +133,47 @@ final class AgentRunImpl implements AgentRun, Runnable {
         return AgentOutcome.MAX_STEPS;
     }
 
+    /** The run's context for tools: the project folder, if any. */
+    private ToolContext context() {
+        return new ToolContext(request.workspace(), id);
+    }
+
+    /** What the model is told about the project, before the conversation; null in a plain chat. */
+    String systemPrompt() {
+        StringBuilder sb = new StringBuilder();
+        if (request.workspace() != null) {
+            sb.append("You are working in a project in the folder ").append(request.workspace())
+                    .append(". Paths in tool calls are relative to that folder. Read files before you change them,")
+                    .append(" keep changes to what the task needs, and say briefly what you changed.");
+            if (request.mode() == AgentMode.PLAN) {
+                sb.append(" You are in plan mode: you can only read. Investigate and propose a plan;")
+                        .append(" don't try to change anything.");
+            }
+        }
+        if (request.instructions() != null && !request.instructions().isBlank()) {
+            if (!sb.isEmpty()) {
+                sb.append("\n\n");
+            }
+            sb.append(request.instructions().strip());
+        }
+        return sb.isEmpty() ? null : sb.toString();
+    }
+
     private Map<String, BoundTool> collectTools() {
         Map<String, BoundTool> tools = new LinkedHashMap<>();
+        ToolContext context = context();
         for (ToolProvider provider : service.toolProviders()) {
             List<ToolSpec> specs;
             try {
-                specs = provider.tools();
+                specs = provider.tools(context);
             } catch (RuntimeException e) {
                 LOG.log(Level.WARNING, MSG.get("agent.tools.failed", provider.id()), e);
                 continue;
             }
             for (ToolSpec spec : specs) {
+                if (request.mode() == AgentMode.PLAN && spec.risk() != RiskLevel.READ_ONLY) {
+                    continue; // plan mode only reads
+                }
                 BoundTool existing = tools.putIfAbsent(spec.name(), new BoundTool(spec, provider));
                 if (existing != null) {
                     LOG.log(Level.WARNING, MSG.get("agent.tool.duplicate", spec.name(), existing.provider().id(),
@@ -196,14 +235,27 @@ final class AgentRunImpl implements AgentRun, Runnable {
             return audited(audit.with("approval", "none"), ToolResult.error("Unknown tool: " + call.name()));
         }
         String approved = "not needed (read-only)";
-        if (tool.spec().risk() != RiskLevel.READ_ONLY) {
+        ToolContext context = context();
+        RiskLevel risk = tool.spec().risk();
+        if (request.mode() == AgentMode.PLAN && risk != RiskLevel.READ_ONLY) {
+            return denied(audit.with("approval", "plan mode"), "Denied: plan mode only reads.");
+        }
+        if (risk == RiskLevel.EDIT && request.mode() == AgentMode.ACCEPT_EDITS) {
+            approved = "accepted by the mode (accept edits)";
+        } else if (risk != RiskLevel.READ_ONLY) {
             ApprovalHandler approval = service.approvalHandler();
             if (approval == null) {
                 return denied(audit.with("approval", "no approval UI"),
                         "Denied: no approval UI is available to confirm this tool call.");
             }
+            ToolPreview preview = null;
             try {
-                if (!approval.approve(call, tool.spec()).toCompletableFuture().get()) {
+                preview = tool.provider().preview(call, context).orElse(null);
+            } catch (RuntimeException e) {
+                LOG.log(Level.DEBUG, "Preview of " + call.name() + " failed", e);
+            }
+            try {
+                if (!approval.approve(call, tool.spec(), preview).toCompletableFuture().get()) {
                     return denied(audit.with("approval", "denied by the user"), "The user denied this tool call.");
                 }
                 approved = "approved by the user";
@@ -213,7 +265,7 @@ final class AgentRunImpl implements AgentRun, Runnable {
         }
         audit = audit.with("approval", approved);
         try {
-            ToolResult result = tool.provider().invoke(call);
+            ToolResult result = tool.provider().invoke(call, context);
             return audited(audit, result != null ? result : ToolResult.error("Tool returned no result"));
         } catch (InterruptedException e) {
             service.audit(audit.with("error", "cancelled").outcome(AuditEvent.Outcome.FAILURE));
@@ -259,6 +311,11 @@ final class AgentRunImpl implements AgentRun, Runnable {
         if (future != null && currentProvider == provider) {
             future.completeExceptionally(new IllegalStateException(MSG.get("agent.provider.removed", provider.id())));
         }
+    }
+
+    @Override
+    public String id() {
+        return id;
     }
 
     @Override

@@ -15,7 +15,7 @@
 
   <properties>
     <app.dir>${project.build.directory}/bscode</app.dir>
-    <plugin.artifacts>bscode-provider-openai,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n,bscode-provider-xai,bscode-provider-xai-i18n,bscode-provider-deepseek,bscode-provider-deepseek-i18n,bscode-provider-qwen,bscode-provider-qwen-i18n,bscode-provider-gemini,bscode-provider-gemini-i18n,bscode-provider-anthropic,bscode-provider-anthropic-i18n</plugin.artifacts>
+    <plugin.artifacts>bscode-provider-openai,bscode-tools-workspace,bscode-tools-workspace-i18n,bscode-provider-openai-i18n,bscode-tools-basic,bscode-mcp-host,bscode-mcp-host-i18n,bscode-provider-xai,bscode-provider-xai-i18n,bscode-provider-deepseek,bscode-provider-deepseek-i18n,bscode-provider-qwen,bscode-provider-qwen-i18n,bscode-provider-gemini,bscode-provider-gemini-i18n,bscode-provider-anthropic,bscode-provider-anthropic-i18n,bscode-integration-github,bscode-integration-github-i18n,bscode-integration-gitlab,bscode-integration-gitlab-i18n,bscode-integration-atlassian,bscode-integration-atlassian-i18n,bscode-jira,bscode-jira-i18n,bscode-ui-tasks,bscode-ui-tasks-i18n,bscode-forge,bscode-forge-i18n,bscode-ui-repository,bscode-ui-repository-i18n</plugin.artifacts>
     <launcher.artifacts>bscode-launcher,org.apache.felix.framework</launcher.artifacts>
   </properties>
 
@@ -25,6 +25,14 @@
     <!-- lib/javafx/ (for the build platform; jpackage per OS later) -->
     <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><scope>compile</scope></dependency>
     <!-- bundles/ -->
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-files</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-files-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-plugin-manager-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-plugins</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-plugins-i18n</artifactId></dependency>
+
     <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.scr</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.util.promise</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.util.function</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>
@@ -42,6 +50,15 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-diff</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-workspace</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-workspace-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-oauth-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-kit</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-kit-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-kit</artifactId></dependency>
     <!-- The Anthropic SDK as a bundle, with Kotlin, Jackson modules and OpenTelemetry API as bundles -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-anthropic-sdk</artifactId></dependency>
@@ -55,12 +72,28 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-data-sqlite</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-conversation-store</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-project-store</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-git</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-rest</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-jira-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-tasks</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-tasks-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-forge-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-repository</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-repository-i18n</artifactId></dependency>
     <!-- MCP SDK with Reactor and JSpecify as bundles. slf4j-api is left out: bscode-logging exports it. -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-json</artifactId><exclusions><exclusion><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-core-agent</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit</artifactId></dependency>
     <!-- Markdown in the chat: commonmark-java and its extensions are bundles (autolink brings org.nibor.autolink) -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-settings</artifactId></dependency>
@@ -79,6 +112,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-secret-keychain-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-kit-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-markdown-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-diff-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-shell-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-chat-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-ui-settings-i18n</artifactId></dependency>
@@ -95,6 +129,12 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-gemini-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-anthropic</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-provider-anthropic-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-atlassian</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-atlassian-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-gitlab</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-gitlab-i18n</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-github</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-integration-github-i18n</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-tools-basic</artifactId></dependency>
     <!-- The MCP SDK, Reactor and SLF4J are embedded in the plugin: keep them out of bundles/. -->
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-host</artifactId><exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions></dependency>

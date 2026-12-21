@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.service.component.annotations.Activate;
@@ -33,9 +34,13 @@ import org.osgi.service.component.annotations.ReferencePolicyOption;
 import org.osgi.service.metatype.annotations.Designate;
 
 import dev.bscode.connection.Connection;
+import dev.bscode.connection.ConnectionAction;
 import dev.bscode.connection.ConnectionStatus;
 import dev.bscode.connection.SettingsRef;
 import dev.bscode.i18n.Messages;
+import dev.bscode.mcp.McpAuthorization;
+import dev.bscode.mcp.McpServerDefinition;
+import dev.bscode.net.http.HttpStatusException;
 import dev.bscode.net.NetworkService;
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.api.secret.SecretStore;
@@ -52,9 +57,11 @@ import dev.bscode.process.ProcessWatch;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
+import io.modelcontextprotocol.client.transport.McpHttpClientTransportAuthorizationException;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.client.transport.ServerParameters;
 import io.modelcontextprotocol.client.transport.StdioClientTransport;
+import io.modelcontextprotocol.client.transport.customizer.McpHttpClientAuthorizationErrorHandler;
 import io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.McpJsonMapperSupplier;
@@ -119,6 +126,15 @@ public class McpServerConnection implements ToolProvider, Connection {
     private volatile ConnectionStatus connection = ConnectionStatus.UNKNOWN;
     private Optional<SettingsRef> settings = Optional.empty();
 
+    /*
+     * Set for a server a plugin opened through McpServers (see McpServersImpl), null for one from a
+     * configuration file: how requests sign in, extra headers, and how the Connections card shows it.
+     */
+    private McpAuthorization authorization;
+    private Map<String, String> extraHeaders = Map.of();
+    private String typeLabel;
+    private Supplier<List<ConnectionAction>> actions = List::of;
+
     private Thread connector; // guarded by lock
     private boolean closed;   // guarded by lock
 
@@ -169,12 +185,29 @@ public class McpServerConnection implements ToolProvider, Connection {
         start(config, context);
     }
 
+    /**
+     * Starts a server a plugin opened through {@code McpServers}, instead of one from a configuration.
+     * The references (JSON, validator, network, keychain, audit) are set before.
+     */
+    void startDefined(McpServerDefinition definition, String version) {
+        this.authorization = definition.authorization();
+        this.extraHeaders = definition.headers();
+        this.typeLabel = definition.type();
+        this.actions = definition.actions();
+        this.settings = definition.settings();
+        start(new DefinedConfig(definition), version);
+    }
+
     /** {@link #activate} without the component properties (tests). One method named activate: DS picks by name. */
     void start(McpServerConfig config, BundleContext context) {
+        start(config, context.getBundle().getVersion().toString());
+    }
+
+    private void start(McpServerConfig config, String version) {
         this.config = config;
         this.json = jsonMapperSupplier.get();
         this.serverName = ToolNames.sanitize(config.name());
-        this.clientVersion = context.getBundle().getVersion().toString();
+        this.clientVersion = version;
         if (!config.enabled()) {
             status = MSG.get("mcp.status.disabled");
             connection = ConnectionStatus.disabled();
@@ -378,14 +411,34 @@ public class McpServerConnection implements ToolProvider, Connection {
                 return;
             }
             String exit = serverExit;
-            String reason = exit != null ? exit : message(e);
+            Exception error = asStatusError(e);
+            String reason = exit != null ? exit : message(error);
             status = MSG.get("mcp.status.failed", reason) + stderrSummary();
-            ConnectionStatus failed = ConnectionStatus.failed(e, since(start));
+            ConnectionStatus failed = ConnectionStatus.failed(error, since(start));
             connection = new ConnectionStatus(failed.state(), status, List.of(), failed.checked(), failed.latency());
             LOG.log(Level.WARNING, MSG.get("mcp.log.status", serverName, status), e);
             audit("connect.failed", AuditEvent.Outcome.FAILURE, "error", reason);
             shutDown(); // don't leave a half-started server running
         }
+    }
+
+    /**
+     * The SDK reports a refused sign-in (401, 403) as its own exception; as an HttpStatusException the
+     * Connections page shows "sign-in failed" (and the actions to sign in again).
+     */
+    static Exception asStatusError(Exception e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof McpHttpClientTransportAuthorizationException refused && refused.getResponseInfo() != null) {
+                int code = refused.getResponseInfo().statusCode();
+                HttpStatusException status = new HttpStatusException(code, MSG.get("mcp.status.refused", code), "");
+                status.initCause(e);
+                return status;
+            }
+            if (t instanceof HttpStatusException) {
+                return e;
+            }
+        }
+        return e;
     }
 
     private static List<McpSchema.Tool> listAllTools(McpSyncClient c) {
@@ -410,12 +463,17 @@ public class McpServerConnection implements ToolProvider, Connection {
             case McpServerConfig.TRANSPORT_STDIO -> stdioTransport();
             case McpServerConfig.TRANSPORT_HTTP -> {
                 String url = requireUrl();
-                yield HttpClientStreamableHttpTransport.builder(url)
+                HttpClientStreamableHttpTransport.Builder builder = HttpClientStreamableHttpTransport.builder(url)
                         .endpoint(url)
                         .jsonMapper(json)
                         .customizeClient(network::configure)
-                        .httpRequestCustomizer(tokenHeader())
-                        .build();
+                        .httpRequestCustomizer(tokenHeader());
+                McpAuthorization auth = authorization;
+                if (auth != null) {
+                    builder.authorizationErrorHandler(McpHttpClientAuthorizationErrorHandler.fromSync(
+                            (response, context) -> refused(auth, response.statusCode(), response.headers().map())));
+                }
+                yield builder.build();
             }
             case McpServerConfig.TRANSPORT_SSE -> {
                 URI uri = URI.create(requireUrl());
@@ -508,10 +566,35 @@ public class McpServerConnection implements ToolProvider, Connection {
         }
     }
 
+    /** A plugin's sign-in may renew itself once when the server refuses it; it must never throw at the SDK. */
+    private boolean refused(McpAuthorization auth, int status, Map<String, List<String>> headers) {
+        try {
+            boolean renewed = auth.refused(status, headers);
+            LOG.log(Level.DEBUG, "MCP server {0} refused the sign-in ({1}); renewed: {2}", serverName, status, renewed);
+            return renewed;
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, MSG.get("mcp.log.renew.failed", serverName, message(e)), e);
+            return false;
+        }
+    }
+
     /** The token header, and the proxy's sign-in when it wants one (the JDK sends that to the proxy only). */
     private McpSyncHttpClientRequestCustomizer tokenHeader() throws Exception {
         // Read the proxy password now, on the connecting thread, not on the SDK's I/O threads.
         network.proxyHeaders(URI.create(requireUrl()));
+        McpAuthorization auth = authorization;
+        if (auth != null) {
+            auth.prepare(); // may block: keychain, token refresh
+            Map<String, String> headers = extraHeaders;
+            return (builder, method, endpoint, body, context) -> {
+                network.proxyHeaders(endpoint).forEach(builder::setHeader);
+                headers.forEach(builder::setHeader);
+                String value = auth.authorization();
+                if (value != null && !value.isBlank()) {
+                    builder.setHeader("Authorization", value);
+                }
+            };
+        }
         Optional<String> token = token();
         String header = config.tokenHeader().isBlank() ? "Authorization" : config.tokenHeader().strip();
         String value = token.map(t -> headerValue(header, t)).orElse(null);
@@ -640,7 +723,12 @@ public class McpServerConnection implements ToolProvider, Connection {
 
     @Override
     public String type() {
-        return MSG.get("mcp.connection.type");
+        return typeLabel != null ? typeLabel : MSG.get("mcp.connection.type");
+    }
+
+    @Override
+    public List<ConnectionAction> actions() {
+        return actions.get();
     }
 
     @Override
@@ -739,7 +827,11 @@ public class McpServerConnection implements ToolProvider, Connection {
             McpSchema.CallToolResult result = c.callTool(new McpSchema.CallToolRequest(toolName, arguments, null));
             return ToolResults.toToolResult(result, json);
         } catch (RuntimeException e) {
-            return ToolResult.error("MCP server " + serverName + ": " + message(e) + stderrSummary());
+            Exception error = asStatusError(e);
+            if (error instanceof HttpStatusException refused && refused.isAuthentication()) {
+                connection = ConnectionStatus.failed(error, null); // the card offers to sign in again
+            }
+            return ToolResult.error("MCP server " + serverName + ": " + message(error) + stderrSummary());
         }
     }
 }

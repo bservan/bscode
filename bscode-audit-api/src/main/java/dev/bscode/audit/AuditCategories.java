@@ -15,6 +15,9 @@ public final class AuditCategories {
     public static final String MODEL = "model";
     /** MCP servers connected, failed or disconnected. */
     public static final String MCP = "mcp";
+    /** Signing in to and out of servers (OAuth): which server, by which bundle. Never tokens. */
+    public static final String AUTH = "auth";
+
     /** The audit log itself (started, damage found). */
     public static final String AUDIT = "audit";
 

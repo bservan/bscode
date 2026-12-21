@@ -50,6 +50,24 @@
 .button .bs-icon { -fx-background-color: -bs-text-muted; }
 .button:hover .bs-icon { -fx-background-color: -bs-text; }
 
+/* A menu button styled like a secondary button (Styles.SECONDARY). */
+.menu-button.bs-secondary {
+    -fx-background-color: -bs-surface;
+    -fx-background-radius: 8;
+    -fx-background-insets: 0;
+    -fx-border-color: -bs-border;
+    -fx-border-radius: 8;
+    -fx-padding: 7 10 7 14;
+    -fx-cursor: hand;
+}
+.menu-button.bs-secondary > .label { -fx-text-fill: -bs-text; -fx-padding: 0 6 0 0; }
+.menu-button.bs-secondary > .arrow-button { -fx-background-color: transparent; -fx-padding: 0; }
+.menu-button.bs-secondary > .arrow-button > .arrow { -fx-background-color: -bs-text-muted; }
+.menu-button.bs-secondary:hover,
+.menu-button.bs-secondary:showing { -fx-background-color: -bs-surface-2; }
+.menu-button.bs-secondary:focused { -fx-border-color: -bs-accent; }
+.menu-button.bs-secondary:disabled { -fx-opacity: 0.45; }
+
 .button.bs-primary,
 .button:default {
     -fx-background-color: -bs-accent;
@@ -312,6 +330,39 @@
 .toggle-button.bs-nav-item:selected .bs-icon { -fx-background-color: -bs-accent; }
 .toggle-button.bs-nav-item:focused { -fx-border-color: -bs-accent-soft; -fx-border-width: 1; -fx-border-radius: 8; }
 
+/* The narrow bar of page icons at the window's left (like an editor's activity bar). */
+.bs-activity-bar {
+    -fx-background-color: -bs-sidebar;
+    -fx-border-color: transparent -bs-border transparent transparent;
+    -fx-padding: 10 0 10 0;
+    -fx-spacing: 4;
+    -fx-alignment: top-center;
+}
+.bs-activity-bar .bs-brand-mark { -fx-background-radius: 8; }
+.bs-activity-item {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 2;
+    -fx-padding: 0;
+    -fx-min-width: 48; -fx-pref-width: 48; -fx-max-width: 48;
+    -fx-min-height: 44; -fx-pref-height: 44; -fx-max-height: 44;
+    -fx-alignment: center;
+    -fx-content-display: graphic-only;
+    -fx-cursor: hand;
+}
+.bs-activity-item .bs-icon { -fx-background-color: -bs-text-muted; }
+.bs-activity-item:hover .bs-icon { -fx-background-color: -bs-text; }
+/* Focus is a background only: the line at the left edge marks the page shown. */
+.bs-activity-item:focused { -fx-background-color: -bs-surface-2; -fx-border-color: transparent; }
+.bs-activity-item:selected,
+.bs-activity-item:selected:focused { -fx-border-color: transparent transparent transparent -bs-accent; }
+.bs-activity-item:selected .bs-icon { -fx-background-color: -bs-accent; }
+
+/* An icon button that switches something on (a panel shown): its icon in the accent while on. */
+.button:on .bs-icon { -fx-background-color: -bs-accent; }
+
 /* A page's own navigation column, e.g. the settings sections. */
 .bs-subnav {
     -fx-background-color: -bs-bg;
@@ -440,6 +491,28 @@
 }
 .bs-hero-mark .bs-icon { -fx-background-color: -bs-accent; }
 
+/* ---------- tabs: text with an accent underline ---------- */
+.tab-pane > .tab-header-area { -fx-padding: 0; }
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: -bs-border, -bs-bg;
+    -fx-background-insets: 0, 0 0 1 0;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 6 14 6 14;
+    -fx-cursor: hand;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab:selected { -fx-border-color: transparent transparent -bs-accent transparent; }
+.tab-pane > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label { -fx-text-fill: -bs-text-muted; }
+.tab-pane > .tab-header-area > .headers-region > .tab:hover > .tab-container > .tab-label,
+.tab-pane > .tab-header-area > .headers-region > .tab:selected > .tab-container > .tab-label { -fx-text-fill: -bs-text; }
+.tab-pane > .tab-header-area > .headers-region > .tab > .tab-container > .focus-indicator { -fx-border-color: transparent; }
+.tab-pane > .tab-content-area { -fx-background-color: transparent; -fx-padding: 0; }
+
 /* ---------- dialogs, menus, tooltips ---------- */
 
 .dialog-pane {
@@ -476,3 +549,31 @@
     -fx-font-size: 0.86em;
     -fx-effect: none;
 }
+
+/* ---- diffs (bscode-ui-diff) ---- */
+.bs-diff {
+    -fx-background-color: -bs-code-bg;
+    -fx-background-radius: 8;
+    -fx-border-color: -bs-border;
+    -fx-border-radius: 8;
+    -fx-padding: 1;
+}
+.bs-diff > .viewport { -fx-background-color: transparent; }
+.bs-diff-rows { -fx-background-color: -bs-code-bg; -fx-padding: 2 0; }
+.bs-diff-row { -fx-padding: 0 8 0 0; }
+.bs-diff-file { -fx-background-color: -bs-surface-2; -fx-padding: 5 8; }
+.bs-diff-path { -fx-font-weight: bold; -fx-text-fill: -bs-text; }
+.bs-diff-hunk { -fx-background-color: -bs-accent-soft; -fx-padding: 1 8; }
+.bs-diff-hunk .bs-diff-text { -fx-text-fill: -bs-text-muted; }
+.bs-diff-added { -fx-background-color: -bs-success-soft; }
+.bs-diff-removed { -fx-background-color: -bs-danger-soft; }
+.bs-diff-number { -fx-text-fill: -bs-text-muted; -fx-padding: 0 6 0 0; }
+.bs-diff-sign { -fx-text-fill: -bs-text-muted; -fx-padding: 0 4; }
+.bs-diff-added .bs-diff-sign { -fx-text-fill: -bs-success; }
+.bs-diff-removed .bs-diff-sign { -fx-text-fill: -bs-danger; }
+.bs-diff-text { -fx-text-fill: -bs-text; }
+.bs-diff-note { -fx-padding: 2 8; }
+.bs-diff-clickable { -fx-cursor: hand; }
+.bs-diff-clickable:hover { -fx-background-color: -bs-accent-soft; }
+.bs-diff-below { -fx-background-color: -bs-surface; -fx-padding: 8 12; -fx-spacing: 8;
+    -fx-border-color: -bs-border; -fx-border-width: 1 0; }

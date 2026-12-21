@@ -1,5 +1,6 @@
 package dev.bscode.connection;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.osgi.annotation.versioning.ConsumerType;
@@ -34,6 +35,14 @@ public interface Connection {
 
     /** Tests the connection now and returns the new status. Blocks: never on the FX thread. */
     ConnectionStatus check();
+
+    /**
+     * What the user can do now besides Test, e.g. sign in or out. Cheap and non-blocking, like
+     * {@link #status()}: the Connections page asks again whenever it shows the card.
+     */
+    default List<ConnectionAction> actions() {
+        return List.of();
+    }
 
     /** The settings that describe this connection, to open them from the Connections page. */
     default Optional<SettingsRef> settings() {

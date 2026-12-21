@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 import dev.bscode.connection.Connection;
+import dev.bscode.connection.ConnectionAction;
 import dev.bscode.connection.ConnectionStatus;
 import dev.bscode.connection.ConnectionStatus.State;
 import dev.bscode.connection.SettingsRef;
@@ -178,6 +179,15 @@ final class ConnectionsView {
         };
     }
 
+    /** What happened, when the failure came without a message of its own; null when the badge says it all. */
+    static String problem(State state) {
+        return switch (state) {
+            case UNREACHABLE -> MSG.get("connections.problem.unreachable");
+            case FAILED -> MSG.get("connections.problem.failed");
+            default -> null;
+        };
+    }
+
     /** What to do about a failure, or null. */
     static String hint(State state) {
         return switch (state) {
@@ -221,6 +231,10 @@ final class ConnectionsView {
         private final Label checked = Ui.caption("");
         private final Button test = Ui.withIcon(Ui.secondary(""), Icons.REFRESH);
         private final Button settings = Ui.withIcon(Ui.ghost(""), Icons.SETTINGS);
+        /** The connection's own actions (sign in, sign out…), rebuilt on every render. */
+        private final HBox extra = new HBox(8);
+        /** The action running now, or null. */
+        private ConnectionAction running;
         /** What the card shows; while a test runs, CHECKING. */
         ConnectionStatus shown = ConnectionStatus.UNKNOWN;
         private boolean testing;
@@ -238,7 +252,8 @@ final class ConnectionsView {
 
             HBox titleRow = new HBox(10, name, type, Ui.hspacer(), badge);
             titleRow.setAlignment(Pos.BASELINE_LEFT);
-            HBox actions = new HBox(8, test, settings, Ui.hspacer(), checked);
+            extra.setAlignment(Pos.CENTER_LEFT);
+            HBox actions = new HBox(8, extra, test, settings, Ui.hspacer(), checked);
             actions.setAlignment(Pos.CENTER_LEFT);
             HBox hintRow = new HBox(8, hint, network);
             hintRow.setAlignment(Pos.CENTER_LEFT);
@@ -291,6 +306,29 @@ final class ConnectionsView {
             });
         }
 
+        void run(ConnectionAction action) {
+            if (running != null || disposed) {
+                return;
+            }
+            running = action;
+            render();
+            page.run(connection, action.run(), result -> {
+                running = null;
+                if (!disposed) {
+                    shown = result;
+                    render();
+                }
+            });
+        }
+
+        private List<ConnectionAction> connectionActions() {
+            try {
+                return connection.actions();
+            } catch (RuntimeException e) {
+                return List.of();
+            }
+        }
+
         /** Shows {@link #shown} (and the texts, in the current language). */
         void render() {
             ConnectionStatus s = shown;
@@ -302,12 +340,13 @@ final class ConnectionsView {
             Ui.setBadge(badge, stateText(s.state()), tone(s.state()));
 
             boolean problem = tone(s.state()) == Tone.DANGER || s.state() == State.UNTRUSTED;
-            message.setText(s.message());
+            String text = s.message().isBlank() ? problem(s.state()) : s.message();
+            message.setText(text == null ? "" : text);
             message.getStyleClass().remove(Styles.TEXT_DANGER);
             if (problem) {
                 message.getStyleClass().add(Styles.TEXT_DANGER);
             }
-            show(message, !s.message().isBlank());
+            show(message, !message.getText().isBlank());
 
             String h = hint(s.state());
             hint.setText(h == null ? "" : h);
@@ -330,8 +369,30 @@ final class ConnectionsView {
             String when = checked(s.checked(), s.latency(), ZoneId.systemDefault());
             checked.setText(when == null ? "" : when);
 
+            extra.getChildren().clear();
+            ConnectionAction current = running;
+            if (current != null) {
+                // Only the running action: as Cancel when it can be stopped (a sign-in waiting for the browser).
+                Runnable cancel = current.cancel();
+                Button button = Ui.secondary(cancel != null ? MSG.get("connections.cancel") : current.label());
+                button.setDisable(cancel == null);
+                button.setOnAction(e -> {
+                    button.setDisable(true);
+                    Thread.ofVirtual().start(cancel);
+                });
+                extra.getChildren().add(button);
+            } else {
+                for (ConnectionAction action : connectionActions()) {
+                    Button button = action.primary() ? Ui.primary(action.label()) : Ui.secondary(action.label());
+                    button.setDisable(testing);
+                    button.setOnAction(e -> run(action));
+                    extra.getChildren().add(button);
+                }
+            }
+            show(extra, !extra.getChildren().isEmpty());
+
             test.setText(MSG.get("connections.test"));
-            test.setDisable(testing || s.state() == State.CHECKING || s.state() == State.DISABLED);
+            test.setDisable(testing || running != null || s.state() == State.CHECKING || s.state() == State.DISABLED);
             settings.setText(MSG.get("connections.settings"));
             show(settings, page.canOpenSettings() && settingsRef().isPresent());
         }

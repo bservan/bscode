@@ -1,5 +1,6 @@
 package dev.bscode.conversation;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,7 +27,19 @@ public interface ConversationStore {
      * @param title blank titles are not allowed
      * @param model null when not known yet
      */
-    ConversationSummary create(String title, ModelRef model);
+    default ConversationSummary create(String title, ModelRef model) {
+        return create(title, model, null);
+    }
+
+    /**
+     * Creates an empty conversation that works in a project folder.
+     *
+     * @param title     blank titles are not allowed
+     * @param model     null when not known yet
+     * @param workspace the project folder (absolute); null for a chat without one
+     * @since 1.1
+     */
+    ConversationSummary create(String title, ModelRef model, Path workspace);
 
     /**
      * Adds messages at the end of a conversation, all or none.
@@ -36,8 +49,24 @@ public interface ConversationStore {
      */
     boolean append(String id, ModelRef model, List<ChatMessage> messages);
 
-    /** Conversations, most recently updated first. */
+    /** All conversations, with or without a project folder, most recently updated first. */
     Page<ConversationSummary> list(PageRequest page);
+
+    /**
+     * The conversations of one project folder, most recently updated first.
+     *
+     * @param workspace the folder as given to {@link #create(String, ModelRef, Path)}; null for the
+     *                  conversations without a folder
+     * @since 1.1
+     */
+    Page<ConversationSummary> list(PageRequest page, Path workspace);
+
+    /**
+     * Literal substring search in titles and message text within one workspace (null: no project).
+     * Blank queries list the workspace. Case folding follows the database's LOWER implementation.
+     * Results are distinct conversations, newest first. @since 1.2
+     */
+    Page<ConversationSummary> search(String query, PageRequest page, Path workspace);
 
     /** A conversation with its messages; empty when there is none with this id. */
     Optional<Conversation> load(String id);

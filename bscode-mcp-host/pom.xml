@@ -18,6 +18,7 @@
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-net-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-connection-api</artifactId></dependency>
+    <dependency><groupId>dev.bscode</groupId><artifactId>bscode-mcp-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-audit-api</artifactId></dependency>
     <dependency><groupId>dev.bscode</groupId><artifactId>bscode-process</artifactId></dependency>
     <dependency><groupId>io.modelcontextprotocol.sdk</groupId><artifactId>mcp-core</artifactId></dependency>

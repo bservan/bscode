@@ -1,5 +1,5 @@
 /** Helpers for HTTP APIs written by hand: retries, server-sent events, status errors. */
-@Version("1.0.0")
+@Version("1.1.0")
 @Export
 package dev.bscode.net.http;
 

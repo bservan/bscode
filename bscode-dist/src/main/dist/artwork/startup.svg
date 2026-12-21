@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="350" viewBox="0 0 720 350">
+  <defs>
+    <radialGradient id="sky" cx="72%" cy="62%" r="83%"><stop stop-color="#173d4c"/><stop offset=".52" stop-color="#102639"/><stop offset="1" stop-color="#091522"/></radialGradient>
+    <linearGradient id="thread"><stop stop-color="#2e5c75"/><stop offset=".40" stop-color="#84f7d4"/><stop offset=".68" stop-color="#56c5d9"/><stop offset="1" stop-color="#a696e7"/></linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#87aebd" opacity=".35"/></pattern>
+  </defs>
+  <rect width="720" height="350" fill="url(#sky)"/><rect width="720" height="350" fill="url(#grid)"/>
+  <g fill="none" stroke-width="1.4">
+  <path d="M 190 410 C 330 460 372 -26 484 104 S 622 204 725 22" stroke="url(#thread)" opacity="0.32"/>
+  <path d="M 190 412 C 330 458 372 -21.799999999999997 484 108.2 S 622 208.2 725 26.200000000000003" stroke="url(#thread)" opacity="0.36"/>
+  <path d="M 190 414 C 330 456 372 -17.599999999999994 484 112.4 S 622 212.4 725 30.400000000000006" stroke="url(#thread)" opacity="0.39"/>
+  <path d="M 190 416 C 330 454 372 -13.400000000000006 484 116.6 S 622 216.6 725 34.599999999999994" stroke="url(#thread)" opacity="0.43"/>
+  <path d="M 190 418 C 330 452 372 -9.200000000000003 484 120.8 S 622 220.8 725 38.8" stroke="url(#thread)" opacity="0.46"/>
+  <path d="M 190 420 C 330 450 372 -5 484 125 S 622 225 725 43" stroke="url(#thread)" opacity="0.49"/>
+  <path d="M 190 422 C 330 448 372 -0.7999999999999972 484 129.2 S 622 229.2 725 47.2" stroke="url(#thread)" opacity="0.53"/>
+  <path d="M 190 424 C 330 446 372 3.4000000000000057 484 133.4 S 622 233.4 725 51.400000000000006" stroke="url(#thread)" opacity="0.56"/>
+  <path d="M 190 426 C 330 444 372 7.599999999999994 484 137.6 S 622 237.6 725 55.599999999999994" stroke="url(#thread)" opacity="0.58"/>
+  <path d="M 190 428 C 330 442 372 11.800000000000011 484 141.8 S 622 241.8 725 59.80000000000001" stroke="url(#thread)" opacity="0.61"/>
+  <path d="M 190 430 C 330 440 372 16 484 146 S 622 246 725 64" stroke="url(#thread)" opacity="0.63"/>
+  <path d="M 190 432 C 330 438 372 20.19999999999999 484 150.2 S 622 250.2 725 68.19999999999999" stroke="url(#thread)" opacity="0.65"/>
+  <path d="M 190 434 C 330 436 372 24.400000000000006 484 154.4 S 622 254.4 725 72.4" stroke="url(#thread)" opacity="0.67"/>
+  <path d="M 190 436 C 330 434 372 28.599999999999994 484 158.6 S 622 258.6 725 76.6" stroke="url(#thread)" opacity="0.69"/>
+  <path d="M 190 438 C 330 432 372 32.80000000000001 484 162.8 S 622 262.8 725 80.80000000000001" stroke="url(#thread)" opacity="0.70"/>
+  <path d="M 190 440 C 330 430 372 37 484 167 S 622 267 725 85" stroke="url(#thread)" opacity="0.71"/>
+  <path d="M 190 442 C 330 428 372 41.19999999999999 484 171.2 S 622 271.2 725 89.19999999999999" stroke="url(#thread)" opacity="0.72"/>
+  <path d="M 190 444 C 330 426 372 45.400000000000006 484 175.4 S 622 275.4 725 93.4" stroke="url(#thread)" opacity="0.72"/>
+  <path d="M 190 446 C 330 424 372 49.60000000000002 484 179.60000000000002 S 622 279.6 725 97.60000000000002" stroke="url(#thread)" opacity="0.72"/>
+  <path d="M 190 448 C 330 422 372 53.80000000000001 484 183.8 S 622 283.8 725 101.80000000000001" stroke="url(#thread)" opacity="0.72"/>
+  <path d="M 190 450 C 330 420 372 58 484 188 S 622 288 725 106" stroke="url(#thread)" opacity="0.71"/>
+  <path d="M 190 452 C 330 418 372 62.19999999999999 484 192.2 S 622 292.2 725 110.19999999999999" stroke="url(#thread)" opacity="0.70"/>
+  <path d="M 190 454 C 330 416 372 66.4 484 196.4 S 622 296.4 725 114.4" stroke="url(#thread)" opacity="0.69"/>
+  <path d="M 190 456 C 330 414 372 70.60000000000002 484 200.60000000000002 S 622 300.6 725 118.60000000000002" stroke="url(#thread)" opacity="0.67"/>
+  <path d="M 190 458 C 330 412 372 74.80000000000001 484 204.8 S 622 304.8 725 122.80000000000001" stroke="url(#thread)" opacity="0.65"/>
+  <path d="M 190 460 C 330 410 372 79 484 209 S 622 309 725 127" stroke="url(#thread)" opacity="0.63"/>
+  <path d="M 190 462 C 330 408 372 83.19999999999999 484 213.2 S 622 313.2 725 131.2" stroke="url(#thread)" opacity="0.61"/>
+  <path d="M 190 464 C 330 406 372 87.4 484 217.4 S 622 317.4 725 135.4" stroke="url(#thread)" opacity="0.58"/>
+  <path d="M 190 466 C 330 404 372 91.60000000000002 484 221.60000000000002 S 622 321.6 725 139.60000000000002" stroke="url(#thread)" opacity="0.56"/>
+  <path d="M 190 468 C 330 402 372 95.80000000000001 484 225.8 S 622 325.8 725 143.8" stroke="url(#thread)" opacity="0.53"/>
+  <path d="M 190 470 C 330 400 372 100 484 230 S 622 330 725 148" stroke="url(#thread)" opacity="0.49"/>
+  <path d="M 190 472 C 330 398 372 104.20000000000002 484 234.20000000000002 S 622 334.20000000000005 725 152.20000000000002" stroke="url(#thread)" opacity="0.46"/>
+  <path d="M 190 474 C 330 396 372 108.4 484 238.4 S 622 338.4 725 156.4" stroke="url(#thread)" opacity="0.43"/>
+  <path d="M 190 476 C 330 394 372 112.6 484 242.6 S 622 342.6 725 160.6" stroke="url(#thread)" opacity="0.39"/>
+  <path d="M 190 478 C 330 392 372 116.80000000000001 484 246.8 S 622 346.8 725 164.8" stroke="url(#thread)" opacity="0.36"/>
+  <path d="M 190 480 C 330 390 372 121 484 251 S 622 351 725 169" stroke="url(#thread)" opacity="0.32"/>
+  </g>
+  <g fill="#ffd593"><path d="m599 62 2.4 7.6 7.6 2.4-7.6 2.4-2.4 7.6-2.4-7.6-7.6-2.4 7.6-2.4z"/><circle cx="505" cy="89" r="1.5"/><circle cx="671" cy="147" r="1.8"/></g>
+</svg>

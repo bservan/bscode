@@ -15,6 +15,7 @@ import org.osgi.service.metatype.ObjectClassDefinition;
 import dev.bscode.i18n.Messages;
 import dev.bscode.api.secret.SecretRefs;
 import dev.bscode.api.secret.SecretStore;
+import dev.bscode.ui.kit.Errors;
 import dev.bscode.ui.kit.Dialogs;
 import dev.bscode.ui.kit.Icons;
 import dev.bscode.ui.kit.Styles;
@@ -51,7 +52,6 @@ final class SettingsView {
     private final ListView<ConfigSection> sectionList = new ListView<>();
     private final Label title = Ui.title("");
     private final Label description = Ui.subtitle("");
-    private final Label pluginBadge = Ui.badge("", Ui.Tone.NEUTRAL);
     private final Label keychain = Ui.badge("", Ui.Tone.NEUTRAL);
     private final ListView<String> instanceList = new ListView<>();
     private final VBox instanceBox;
@@ -98,8 +98,7 @@ final class SettingsView {
         subnav.setMinWidth(220);
 
         keychain.setGraphic(Icons.icon(Icons.KEY, 14));
-        pluginBadge.setGraphic(Icons.icon(Icons.PLUGIN, 14));
-        HBox badges = new HBox(8, pluginBadge, keychain);
+        HBox badges = new HBox(8, keychain);
         badges.setAlignment(Pos.CENTER_LEFT);
         VBox header = new VBox(8, title, description, badges);
 
@@ -303,7 +302,6 @@ final class SettingsView {
         ObjectClassDefinition ocd = newSection.ocd();
         title.setText(ocd.getName());
         description.setText(ocd.getDescription() == null ? "" : ocd.getDescription());
-        pluginBadge.setText(newSection.bundleName() != null ? newSection.bundleName() : newSection.pid());
         instanceBox.setVisible(newSection.factory());
         instanceBox.setManaged(newSection.factory());
         updateKeychainLabel();
@@ -491,7 +489,7 @@ final class SettingsView {
             } catch (Exception e) {
                 fx(() -> {
                     saveButton.setDisable(false);
-                    showStatus(MSG.get("settings.save.failed", e.getMessage()), true);
+                    showStatus(MSG.get("settings.save.failed", Errors.describe(e)), true);
                     if (wasNew) {
                         isNew = true;
                     }
@@ -562,7 +560,7 @@ final class SettingsView {
                     showStatus(MSG.get("settings.deleted"), false);
                 });
             } catch (Exception e) {
-                fx(() -> showStatus(MSG.get("settings.delete.failed", e.getMessage()), true));
+                fx(() -> showStatus(MSG.get("settings.delete.failed", Errors.describe(e)), true));
             }
         });
     }
@@ -604,10 +602,11 @@ final class SettingsView {
                 setGraphic(null);
                 return;
             }
+            // Only the name: which plugin it comes from means nothing to the person using the app.
             Label name = Ui.wrap(new Label(item.ocd().getName()));
             name.setStyle("-fx-font-weight: bold;");
-            Label plugin = Ui.caption(item.bundleName() != null ? item.bundleName() : item.pid());
-            setGraphic(new VBox(2, name, plugin));
+            name.setPadding(new Insets(3, 0, 3, 0));
+            setGraphic(name);
         }
     }
 }

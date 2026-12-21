@@ -7,7 +7,7 @@
  * reference: when no audit bundle runs, there is simply nothing to report to.
  */
 @Export
-@Version("1.0.0")
+@Version("1.1.0")
 package dev.bscode.audit;
 
 import org.osgi.annotation.bundle.Export;

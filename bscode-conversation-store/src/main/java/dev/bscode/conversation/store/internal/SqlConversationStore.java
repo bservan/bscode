@@ -1,5 +1,6 @@
 package dev.bscode.conversation.store.internal;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -35,7 +36,7 @@ import dev.bscode.data.Session;
 @Component
 public class SqlConversationStore implements ConversationStore {
 
-    private static final String SUMMARY = "SELECT c.id, c.title, c.provider_id, c.model_id, c.created_at, c.updated_at, "
+    private static final String SUMMARY = "SELECT c.id, c.title, c.provider_id, c.model_id, c.created_at, c.updated_at, c.workspace, "
             + "(SELECT COUNT(*) FROM message m WHERE m.conversation_id = c.id) AS message_count FROM conversation c";
 
     private final Database db;
@@ -57,13 +58,17 @@ public class SqlConversationStore implements ConversationStore {
     }
 
     @Override
-    public ConversationSummary create(String title, ModelRef model) {
+    public ConversationSummary create(String title, ModelRef model, Path workspace) {
+        if (workspace != null && !workspace.isAbsolute()) {
+            throw new IllegalArgumentException("The project folder must be an absolute path: " + workspace);
+        }
         String clean = cleanTitle(title);
         String id = UUID.randomUUID().toString();
         Instant now = clock.instant();
-        db.execute(s -> s.update("INSERT INTO conversation (id, title, provider_id, model_id, created_at, updated_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?)", id, clean, providerOf(model), modelOf(model), now, now));
-        return new ConversationSummary(id, clean, model, now, now, 0);
+        db.execute(s -> s.update("INSERT INTO conversation (id, title, provider_id, model_id, created_at, updated_at, workspace) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)", id, clean, providerOf(model), modelOf(model), now, now,
+                workspace == null ? null : workspace.toString()));
+        return new ConversationSummary(id, clean, model, now, now, 0, workspace);
     }
 
     @Override
@@ -105,6 +110,36 @@ public class SqlConversationStore implements ConversationStore {
         List<ConversationSummary> oneMore = db.read(s -> s.query(SUMMARY + " ORDER BY c.updated_at DESC, c.id LIMIT ? OFFSET ?",
                 SqlConversationStore::summary, page.limit() + 1, page.offset()));
         return Page.of(oneMore, page);
+    }
+
+    @Override
+    public Page<ConversationSummary> list(PageRequest page, Path workspace) {
+        List<ConversationSummary> oneMore = db.read(s -> workspace == null
+                ? s.query(SUMMARY + " WHERE c.workspace IS NULL ORDER BY c.updated_at DESC, c.id LIMIT ? OFFSET ?",
+                        SqlConversationStore::summary, page.limit() + 1, page.offset())
+                : s.query(SUMMARY + " WHERE c.workspace = ? ORDER BY c.updated_at DESC, c.id LIMIT ? OFFSET ?",
+                        SqlConversationStore::summary, workspace.toString(), page.limit() + 1, page.offset()));
+        return Page.of(oneMore, page);
+    }
+
+    @Override
+    public Page<ConversationSummary> search(String query, PageRequest page, Path workspace) {
+        if (query == null || query.isBlank()) {
+            return list(page, workspace);
+        }
+        String pattern = "%" + query.strip().replace("!", "!!").replace("%", "!%")
+                .replace("_", "!_") + "%";
+        String sql = SUMMARY + " WHERE " + (workspace == null ? "c.workspace IS NULL" : "c.workspace = ?")
+                + " AND (LOWER(c.title) LIKE LOWER(?) ESCAPE '!' OR EXISTS"
+                + " (SELECT 1 FROM message m WHERE m.conversation_id = c.id"
+                + " AND LOWER(m.content) LIKE LOWER(?) ESCAPE '!'))"
+                + " ORDER BY c.updated_at DESC, c.id LIMIT ? OFFSET ?";
+        List<Object> args = new ArrayList<>();
+        if (workspace != null) {
+            args.add(workspace.toString());
+        }
+        args.addAll(List.of(pattern, pattern, page.limit() + 1, page.offset()));
+        return Page.of(db.read(s -> s.query(sql, SqlConversationStore::summary, args.toArray())), page);
     }
 
     @Override
@@ -152,7 +187,8 @@ public class SqlConversationStore implements ConversationStore {
         String model = r.getString("model_id");
         return new ConversationSummary(r.getString("id"), r.getString("title"),
                 provider != null && model != null ? new ModelRef(provider, model) : null,
-                r.getInstant("created_at"), r.getInstant("updated_at"), r.getInt("message_count"));
+                r.getInstant("created_at"), r.getInstant("updated_at"), r.getInt("message_count"),
+                r.isNull("workspace") ? null : Path.of(r.getString("workspace")));
     }
 
     static String cleanTitle(String title) {
