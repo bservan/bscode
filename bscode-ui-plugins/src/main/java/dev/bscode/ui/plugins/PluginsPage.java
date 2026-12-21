@@ -110,7 +110,8 @@ public class PluginsPage implements UiContribution {
                 protected void updateItem(Plugin p, boolean empty) {
                     super.updateItem(p, empty);
                     setText(empty || p == null ? null
-                            : PluginNames.shown(p.name()) + "  " + p.version() + " \u2014 " + state(p.state()));
+                            : PluginNames.shown(p.name()) + "  " + p.version() + " \u2014 " + state(p.state())
+                                    + (p.shipped() ? " \u00b7 " + MSG.get("plugins.builtin") : ""));
                 }
             });
             remote.setCellFactory(v -> new ListCell<>() {
@@ -120,7 +121,10 @@ public class PluginsPage implements UiContribution {
                             : PluginNames.shown(p.name() == null ? p.id() : p.name()) + "  " + p.version());
                 }
             });
-            remove.disableProperty().bind(installed.getSelectionModel().selectedItemProperty().isNull());
+            // Plugins that came with the app can be updated but not removed.
+            var chosen = installed.getSelectionModel().selectedItemProperty();
+            remove.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+                    () -> chosen.get() == null || chosen.get().shipped(), chosen));
             install.disableProperty().bind(remote.getSelectionModel().selectedItemProperty().isNull());
             refresh.setOnAction(e -> refresh());
             reloadTimer.setOnFinished(e -> reload());

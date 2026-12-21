@@ -26,7 +26,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   translation packs, which are removed together with their plugin; the list follows each plugin's
   state as it loads. A jar in `plugins/` that isn't a plugin is skipped (and logged) instead of
   hiding the others. Signed catalogs may name their plugins (`dev/sign-plugin-repository.py` writes
-  each jar's name). `dev.bscode.plugin` 1.1 (`Plugin.host`, `PluginRelease.name`).
+  each jar's name). Plugins that ship with the app are marked "Built in" and can be updated but not
+  removed (the distribution lists them in `lib/shipped-plugins.txt`). `dev.bscode.plugin` 1.1
+  (`Plugin.host`, `Plugin.shipped`, `PluginRelease.name`).
 - `dev/package.py` for jpackage app images and native installers on the target OS. Packaged apps
   seed editable configuration and plugin folders under user data once.
 

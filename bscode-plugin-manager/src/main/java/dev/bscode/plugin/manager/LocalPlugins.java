@@ -19,10 +19,26 @@ final class LocalPlugins {
     private static final System.Logger LOG = System.getLogger(LocalPlugins.class.getName());
     private final Path directory;
     private final Supplier<Bundle[]> bundles;
+    /** Symbolic names of the plugins that came with the app: never removed. */
+    private final java.util.Set<String> shipped;
     LocalPlugins(Path directory, Supplier<Bundle[]> bundles) throws IOException {
+        this(directory, bundles, java.util.Set.of());
+    }
+    LocalPlugins(Path directory, Supplier<Bundle[]> bundles, java.util.Set<String> shipped) throws IOException {
         Files.createDirectories(directory);
         this.directory = directory.toRealPath();
         this.bundles = bundles;
+        this.shipped = java.util.Set.copyOf(shipped);
+    }
+
+    /** Reads the list the distribution writes (ids separated by commas or white space); none when missing. */
+    static java.util.Set<String> readShipped(Path list) throws IOException {
+        if (!Files.isRegularFile(list)) return java.util.Set.of();
+        var ids = new java.util.HashSet<String>();
+        for (String id : Files.readString(list).split("[,\\s]+")) {
+            if (!id.isBlank()) ids.add(id.strip());
+        }
+        return java.util.Set.copyOf(ids);
     }
 
     private List<Path> jars() throws IOException {
@@ -47,7 +63,8 @@ final class LocalPlugins {
             for (Bundle bundle : bundles.get()) {
                 if (plugin.id().equals(bundle.getSymbolicName()) && managed(bundle)) state = bundle.getState();
             }
-            result.add(new Plugin(plugin.id(), plugin.version(), plugin.name(), state, plugin.host()));
+            result.add(new Plugin(plugin.id(), plugin.version(), plugin.name(), state, plugin.host(),
+                    shipped.contains(plugin.id())));
         }
         return List.copyOf(result);
     }
@@ -94,6 +111,7 @@ final class LocalPlugins {
     }
 
     synchronized void remove(String id) throws IOException {
+        if (shipped.contains(id)) throw new IOException(MSG.get("plugins.shipped"));
         for (Path file : jars()) {
             Plugin plugin;
             try {
@@ -102,7 +120,7 @@ final class LocalPlugins {
                 continue;
             }
             // The plugin and the fragments that belong to it (its translations).
-            if (plugin.id().equals(id) || id.equals(plugin.host())) Files.delete(file);
+            if ((plugin.id().equals(id) || id.equals(plugin.host())) && !shipped.contains(plugin.id())) Files.delete(file);
         }
     }
 }

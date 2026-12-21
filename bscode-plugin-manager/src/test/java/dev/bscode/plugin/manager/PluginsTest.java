@@ -82,6 +82,33 @@ class PluginsTest {
         assertEquals(Bundle.ACTIVE, manager.installed().getFirst().state());
         manager.install(jar("example", "1.1.0")); // an update, not a core bundle
     }
+    @Test void shippedPluginsCanBeUpdatedButNotRemoved() throws Exception {
+        Path plugins = Files.createDirectory(root.resolve("plugins"));
+        Files.write(plugins.resolve("example.jar"), jar("example", "1.0.0"));
+        Files.write(plugins.resolve("example-i18n.jar"), jar("example-i18n", "1.0.0", "example"));
+        Files.write(plugins.resolve("extra.jar"), jar("extra", "1.0.0"));
+        Path list = Files.writeString(root.resolve("shipped-plugins.txt"), "example,example-i18n\n");
+        var manager = new LocalPlugins(plugins, () -> new Bundle[0], LocalPlugins.readShipped(list));
+        var byId = new java.util.HashMap<String, dev.bscode.plugin.Plugin>();
+        manager.installed().forEach(p -> byId.put(p.id(), p));
+        assertTrue(byId.get("example").shipped());
+        assertFalse(byId.get("extra").shipped());
+        assertThrows(IOException.class, () -> manager.remove("example"));
+        assertThrows(IOException.class, () -> manager.remove("example-i18n"));
+        manager.install(jar("example", "1.1.0"));
+        manager.remove("extra");
+        assertEquals(java.util.List.of("example", "example-i18n"),
+                manager.installed().stream().map(p -> p.id()).sorted().toList());
+        assertEquals("1.1.0", byIdOf(manager, "example").version());
+    }
+    private static dev.bscode.plugin.Plugin byIdOf(LocalPlugins manager, String id) throws IOException {
+        return manager.installed().stream().filter(p -> p.id().equals(id)).findFirst().orElseThrow();
+    }
+    @Test void readsTheShippedList() throws Exception {
+        assertEquals(java.util.Set.of(), LocalPlugins.readShipped(root.resolve("missing.txt")));
+        Path list = Files.writeString(root.resolve("list.txt"), " a,b\r\n c ,,\n");
+        assertEquals(java.util.Set.of("a", "b", "c"), LocalPlugins.readShipped(list));
+    }
     @Test void replacesVersionedFilenameAndProtectsCore() throws Exception {
         Path plugins = Files.createDirectory(root.resolve("plugins"));
         Path existing = plugins.resolve("example-1.0.0.jar");

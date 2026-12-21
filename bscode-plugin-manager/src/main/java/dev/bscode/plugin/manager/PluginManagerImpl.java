@@ -28,7 +28,11 @@ public class PluginManagerImpl implements PluginManager {
     @Activate
     void activate(BundleContext context, PluginConfig config) throws IOException {
         this.config = config;
-        local = new LocalPlugins(Path.of(context.getProperty("bscode.home")).resolve("plugins"), context::getBundles);
+        Path home = Path.of(context.getProperty("bscode.home"));
+        String installation = context.getProperty("bscode.installation");
+        // The list sits with the app's own files, not in the (per-user, editable) home of a packaged app.
+        Path list = (installation == null ? home : Path.of(installation)).resolve("lib/shipped-plugins.txt");
+        local = new LocalPlugins(home.resolve("plugins"), context::getBundles, LocalPlugins.readShipped(list));
     }
     @Modified void modified(PluginConfig config) { this.config = config; }
     public List<Plugin> installed() throws IOException { return local.installed(); }
