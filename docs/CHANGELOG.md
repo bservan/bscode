@@ -168,6 +168,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A model server's base URL that names a website (such as a model's page on build.nvidia.com) now says
+  so on the Connections page instead of showing a JSON parser error, and a chat sent there fails
+  instead of showing an empty answer. A 404 or 405 says to check the base URL (it should end where
+  the API starts, e.g. at `/v1`), and an error without a message says the server gave no details.
 - An MCP server program that stopped while starting was reported only after the 60 s initialization
   timeout; it now fails at once, with its exit code and output. One that stops later shows as failed
   (Test starts it again) instead of looking connected.

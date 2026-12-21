@@ -126,6 +126,9 @@ public abstract class HttpModelProvider implements ModelProvider, Connection {
      * otherwise the body shortened.
      */
     protected String errorDetail(String body) {
+        if (looksLikeWebPage("", body)) {
+            return "";
+        }
         if (body != null && body.strip().startsWith("{")) {
             try {
                 JsonNode root = json.readTree(body);
@@ -288,14 +291,45 @@ public abstract class HttpModelProvider implements ModelProvider, Connection {
         HttpResponse<String> response = Retries.send(http, request, HttpResponse.BodyHandlers.ofString(), RetryPolicy.DEFAULT);
         if (response.statusCode() / 100 != 2) {
             throw new HttpStatusException(effectiveStatus(response.statusCode(), response.body()),
-                    MSG.get("provider.models.http", response.statusCode(), errorDetail(response.body())), response.body());
+                    MSG.get("provider.models.http", response.statusCode(), statusDetail(response.statusCode(), response.body())),
+                    response.body());
+        }
+        if (looksLikeWebPage(response.headers().firstValue("Content-Type").orElse(""), response.body())) {
+            throw webPageError();
         }
         return json.readTree(response.body());
     }
 
     /** The message for an error status of a chat call. */
     public String chatError(int status, String body) {
-        return MSG.get("provider.chat.http", status, errorDetail(body));
+        return MSG.get("provider.chat.http", status, statusDetail(status, body));
+    }
+
+    /**
+     * What to say about an error status: the server's own message, and a hint to check the base URL when
+     * the address looks wrong (404 or 405, or a web page instead of an API's answer: the base URL names a
+     * website, or has a path such as {@code /models} after the API's own).
+     */
+    public final String statusDetail(int status, String body) {
+        String detail = errorDetail(body);
+        if (status == 404 || status == 405 || looksLikeWebPage("", body)) {
+            return detail.isEmpty() ? MSG.get("provider.hint.address") : detail + " " + MSG.get("provider.hint.address");
+        }
+        return detail.isEmpty() ? MSG.get("provider.detail.none") : detail;
+    }
+
+    /** The error for a successful answer that is a web page (HTML) instead of the API's JSON or events. */
+    public final IOException webPageError() {
+        return new IOException(MSG.get("provider.webPage", baseUri));
+    }
+
+    /** Whether an answer is an HTML page: by its content type, or (without one) by its first character. */
+    public static boolean looksLikeWebPage(String contentType, String body) {
+        String type = contentType == null ? "" : contentType.toLowerCase(java.util.Locale.ROOT);
+        if (type.contains("html")) {
+            return true;
+        }
+        return body != null && body.stripLeading().startsWith("<");
     }
 
     /** Error bodies can be whole HTML pages: keep messages readable. */

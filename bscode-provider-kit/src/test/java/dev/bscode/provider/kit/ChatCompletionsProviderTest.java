@@ -157,6 +157,47 @@ class ChatCompletionsProviderTest {
         assertEquals(ConnectionStatus.State.AUTH_FAILED, provider.status().state());
     }
 
+    /** A website's page (e.g. a model's page on build.nvidia.com given as the base URL). */
+    private static void webPage(com.sun.net.httpserver.HttpExchange exchange) throws IOException {
+        byte[] page = "<!DOCTYPE html><html><body>Try the model</body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
+        exchange.sendResponseHeaders(200, page.length);
+        try (var out = exchange.getResponseBody()) {
+            out.write(page);
+        }
+    }
+
+    @Test
+    void aWebPageInsteadOfTheApiSaysSoAndIsNoSuccess() throws Exception {
+        server.answer((ex, r) -> webPage(ex));
+
+        IOException listing = assertThrows(IOException.class, provider("k", false)::listModels);
+        assertTrue(listing.getMessage().contains("web page") && listing.getMessage().contains(server.url("/v1/")),
+                "names the address, not a JSON parser error: " + listing.getMessage());
+        assertEquals(ConnectionStatus.State.FAILED, provider.status().state());
+
+        Answer answer = new Answer();
+        provider.chat(new ChatRequest("m", List.of(ChatMessage.user("hi")), null), answer);
+        assertTrue(answer.error().getMessage().contains("web page"), answer.error().getMessage());
+        assertEquals(ConnectionStatus.State.FAILED, provider.status().state(), "an HTML page is no answer");
+    }
+
+    @Test
+    void aWrongPathAfterTheApiAddressGetsAHint() throws Exception {
+        server.answer((ex, r) -> plain(ex, 405, "")); // NVIDIA's answer to POST /v1/models/chat/completions
+
+        HttpStatusException listing = assertThrows(HttpStatusException.class, provider("k", false)::listModels);
+        assertTrue(listing.getMessage().contains("405") && listing.getMessage().contains("base URL"), listing.getMessage());
+
+        Answer answer = new Answer();
+        provider.chat(new ChatRequest("m", List.of(ChatMessage.user("hi")), null), answer);
+        assertTrue(answer.error().getMessage().contains("base URL"), answer.error().getMessage());
+
+        server.answer((ex, r) -> plain(ex, 500, ""));
+        HttpStatusException empty = assertThrows(HttpStatusException.class, provider::listModels);
+        assertTrue(empty.getMessage().endsWith("no details."), "no hint for a server error: " + empty.getMessage());
+    }
+
     @Test
     void anErrorInTheStreamIsReported() throws Exception {
         server.answer((ex, r) -> sse(ex, delta("content", "Hel"), "{\"error\":{\"message\":\"overloaded\"}}"));
