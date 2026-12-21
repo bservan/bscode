@@ -134,28 +134,30 @@ public class PluginsPage implements UiContribution {
                 picker.getExtensionFilters().add(new FileChooser.ExtensionFilter(MSG.get("plugins.jar"), "*.jar"));
                 var file = picker.showOpenDialog(root.getScene().getWindow());
                 if (file != null && confirm(MSG.get("plugins.local.confirm", file.getName()), MSG.get("plugins.add")))
-                    run(m -> m.install(file.toPath()));
+                    change(m -> m.install(file.toPath()));
             });
             remove.setOnAction(e -> {
                 Plugin p = installed.getSelectionModel().getSelectedItem();
                 if (p != null && confirm(MSG.get("plugins.remove.confirm", PluginNames.shown(p.name())), MSG.get("plugins.remove")))
-                    run(m -> m.remove(p.id()));
+                    change(m -> m.remove(p.id()));
             });
             browse.setOnAction(e -> run(m -> {
                 var releases = m.catalog();
                 Fx.run(() -> { if (!disposed) remote.getItems().setAll(releases); });
-            }));
+            }, ""));
             install.setOnAction(e -> {
                 PluginRelease p = remote.getSelectionModel().getSelectedItem();
                 if (p != null && confirm(MSG.get("plugins.remote.confirm",
                         PluginNames.shown(p.name() == null ? p.id() : p.name()), p.version()), MSG.get("plugins.install")))
-                    run(m -> m.install(p));
+                    change(m -> m.install(p));
             });
         }
         boolean confirm(String message, String button) {
             return Dialogs.confirm(root, MSG.get("plugins.title"), message, button, true);
         }
-        void refresh() { run(m -> { }); }
+        void refresh() { run(m -> { }, ""); }
+        /** Installs, updates or removes a plugin: the list then follows as the bundle starts or stops. */
+        void change(Action action) { run(action, MSG.get("plugins.done")); }
         void reloadSoon() { reloadTimer.playFromStart(); }
 
         /** Reads the list again without touching the status or the buttons (a bundle changed state). */
@@ -185,7 +187,8 @@ public class PluginsPage implements UiContribution {
                         .ifPresent(p -> installed.getSelectionModel().select(p));
             }
         }
-        void run(Action action) {
+        /** Runs an action off the FX thread, then shows the list and {@code done} (empty: nothing to say). */
+        void run(Action action, String done) {
             PluginManager service = manager;
             if (service == null) { status.setText(MSG.get("plugins.unavailable")); return; }
             localActions.setDisable(true);
@@ -199,7 +202,7 @@ public class PluginsPage implements UiContribution {
                         Fx.run(() -> {
                             if (!disposed) {
                                 show(plugins);
-                                status.setText(MSG.get("plugins.done"));
+                                status.setText(done);
                             }
                         });
                     } catch (Exception ex) {
