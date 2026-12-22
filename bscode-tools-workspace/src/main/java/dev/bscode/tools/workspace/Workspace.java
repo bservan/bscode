@@ -13,9 +13,12 @@ import java.nio.file.Path;
 final class Workspace {
 
     private final Path root;
+    /** The folder as it was opened: it can differ from {@link #root} (macOS's /tmp, a Windows short name). */
+    private final Path opened;
 
     Workspace(Path folder) throws IOException {
         this.root = folder.toRealPath();
+        this.opened = folder.toAbsolutePath().normalize();
     }
 
     Path root() {
@@ -30,6 +33,9 @@ final class Workspace {
             p = text.isEmpty() || text.equals(".") ? root : root.resolve(Path.of(text)).normalize();
         } catch (java.nio.file.InvalidPathException e) {
             throw new ToolFailure("Not a valid path: " + given);
+        }
+        if (!p.startsWith(root) && p.startsWith(opened)) {
+            p = root.resolve(opened.relativize(p)); // an absolute path in the form the folder was opened with
         }
         if (!p.startsWith(root)) {
             throw new ToolFailure("The path is outside the project folder: " + given);

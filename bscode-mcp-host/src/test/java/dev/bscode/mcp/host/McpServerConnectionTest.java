@@ -193,7 +193,10 @@ class McpServerConnectionTest {
         McpServerConnection c = start(values);
         awaitConnected(c);
 
-        assertEquals("token-123|a=b|http://proxy.test:3128|" + dir.toRealPath(), call(c, "test__env", "{}").content());
+        String[] seen = call(c, "test__env", "{}").content().split("\\|", 4);
+        assertEquals(List.of("token-123", "a=b", "http://proxy.test:3128"), List.of(seen).subList(0, 3));
+        // The same folder; Windows may name it in another form (a short name such as RUNNER~1).
+        assertEquals(dir.toRealPath(), Path.of(seen[3]).toRealPath());
     }
 
     @Test

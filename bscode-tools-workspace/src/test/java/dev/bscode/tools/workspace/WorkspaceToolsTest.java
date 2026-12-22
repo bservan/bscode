@@ -121,6 +121,23 @@ class WorkspaceToolsTest {
         assertTrue(ok("read_file", "path", project.resolve("in.txt").toString()).content().contains("inside"));
     }
 
+    /** macOS's /tmp is a link to /private/tmp, and Windows' temp folder has a short name (RUNNER~1). */
+    @Test
+    void absolutePathsInTheFormTheFolderWasOpenedWithAreInside() throws Exception {
+        Path link = outside.resolve("project-link");
+        try {
+            Files.createSymbolicLink(link, project);
+        } catch (IOException | UnsupportedOperationException e) {
+            assumeTrue(false, "no symbolic links here: " + e.getMessage());
+        }
+        context = new ToolContext(link);
+        write("in.txt", "inside\n");
+        assertTrue(ok("read_file", "path", link.resolve("in.txt").toString()).content().contains("inside"));
+        ok("write_file", "path", link.resolve("new.txt").toString(), "content", "new\n");
+        assertEquals("new\n", Files.readString(project.resolve("new.txt")));
+        assertTrue(failure("read_file", "path", link.resolve("../secret.txt").toString()).contains("outside"));
+    }
+
     @Test
     void linksThatLeadOutsideAreRefused() throws Exception {
         Files.writeString(outside.resolve("secret.txt"), "secret");

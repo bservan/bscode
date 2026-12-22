@@ -190,6 +190,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Files page: a project opened through another form of its folder's path (a link above it, such as macOS's
   `/var` → `/private/var`, or a Windows short name like `RUNNER~1`) refused every file as outside the project.
+- Agent workspace tools: an absolute path in the form the project folder was opened with (for example under
+  macOS's `/tmp`, a link to `/private/tmp`, or a Windows short name) was refused as outside the project.
 - Linux: when no keyring service is running (GNOME Keyring, KWallet, KeePassXC…), saving or reading a
   secret says so and suggests `env:NAME`, instead of showing secret-tool's raw D-Bus error.
 - Linux: a background check (at most 10 s, no unlock prompt) finds out whether a keyring service answers.
