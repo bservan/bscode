@@ -127,6 +127,7 @@ only a reference (`secret:…`). You can also write `env:NAME` to read it from a
 | `bscode-integration-github`, `-gitlab`, `-atlassian` | plugins | The GitHub, GitLab and Atlassian (Jira, Confluence) MCP servers for the agent |
 | `bscode-launcher` | plain jar | Starts Felix, exports JavaFX packages, installs `bundles/` |
 | `bscode-dist` | assembly | Builds the runnable folder above |
+| `plugins/bscode-requests` | optional plugin | Not shipped: a page that sends HTTP(S) requests and opens WebSocket, SSE, TCP, TLS and UDP sessions. See `plugins/README.md` |
 
 ### Packaging
 

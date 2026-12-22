@@ -160,6 +160,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   Only add dependencies whose licenses allow shipping them with an Apache-2.0 app (no GPL without the
   Classpath Exception, no AGPL).
 - Java packages: `dev.bscode.<area>`; Maven groupId `dev.bscode`; module and bundle symbolic name = artifactId.
+- **Optional plugins** live in `plugins/` (their own aggregator, `mvn -f plugins/pom.xml install`): not modules
+  of the root build, not in `bscode-dist`; the user loads the jars at run time. They follow every rule here
+  (i18n fragment included). `bscode-requests`: the Requests page (HTTP(S), WebSocket, SSE, TCP, TLS, UDP).
 
 ## Gotchas already solved (don't rediscover)
 
@@ -337,6 +340,10 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     a field's operators, values, keywords, `ORDER BY`/`DESC` only at the top level), the project put in
     front of a query, saved queries on the real SQLite stack. Jira: projects (Cloud paged), starred
     filters, the JQL reference, value suggestions without their markup.
+  - `plugins/bscode-requests` (run with `mvn -f plugins/pom.xml install`): addresses and schemes per protocol,
+    headers refused before sending, JSON indenting, bodies shown as text or hex, HTTP against a JDK
+    `HttpServer` (method, headers, automatic Content-Type, redirects, cut bodies, cancel), sessions against
+    local servers (a small WebSocket server, SSE, TCP, UDP; one end only, closing while connecting).
   - `bscode-rest`: retries (GET only), auth caching and refusal, which statuses mark the connection.
     `bscode-forge`: a `FakeServer` playing GitHub (and Enterprise's `/api/v3`) and GitLab: lists, details
     with reviews/notes merged by date, paged files, GitLab's `/diffs` falling back to `/changes`, reviews

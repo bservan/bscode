@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- An optional Requests plugin, not shipped with the app (`plugins/bscode-requests`, built with
+  `mvn -f plugins/pom.xml install` and loaded while bscode runs). It adds a page that sends HTTP and HTTPS
+  requests (any method, headers, body; status, timing, headers, formatted JSON, binary as hex, save), and
+  opens WebSocket, Server-Sent Events, TCP, TLS and UDP sessions with a log of the messages sent and
+  received. It goes through Settings → Network and has an in-memory history.
 - Linux installers recommend secret-tool, which keeps secrets in the keyring: the `.deb` recommends
   `libsecret-tools`, the `.rpm` the file `/usr/bin/secret-tool`. apt and dnf install it by default; it can
   be left out (then secrets come from `env:NAME` only).
