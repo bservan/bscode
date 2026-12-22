@@ -35,6 +35,7 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -138,6 +139,12 @@ final class SettingsView {
 
         saveButton.setOnAction(e -> save());
         revertButton.setOnAction(e -> showConfig(isNew ? null : configName));
+        // A long message (an error) wraps beside the buttons instead of squeezing them to "...".
+        saveButton.setMinWidth(Region.USE_PREF_SIZE);
+        revertButton.setMinWidth(Region.USE_PREF_SIZE);
+        status.setWrapText(true);
+        status.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(status, Priority.ALWAYS);
         HBox actions = new HBox(8, saveButton, revertButton, status);
         actions.setAlignment(Pos.CENTER_LEFT);
         actions.setPadding(new Insets(6, 0, 0, 0));

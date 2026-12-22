@@ -186,7 +186,10 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   (kxml2, xmlpull…) end up in `bundles/`. The Felix framework's `animal-sniffer-annotations`
   dependency is excluded in the parent POM for the same reason.
 - Keychain backends: Linux uses `secret-tool` (libsecret-tools; secret via stdin; lookup exits 1 with
-  empty stderr when not found). macOS (Security.framework) and Windows (Credential Manager) use JNA
+  empty stderr when not found). Installers only *recommend* it (deb: `libsecret-tools`; rpm: the file
+  `/usr/bin/secret-tool`, added to jpackage's own spec template by `dev/package.py`, which takes it from the JDK
+  so OpenJDK's file stays out of the repo). With secret-tool but no keyring daemon, its D-Bus errors (no bus;
+  `org.freedesktop.secrets` not activatable, after a ~25 s activation timeout) become "no keyring service". macOS (Security.framework) and Windows (Credential Manager) use JNA
   with our own small mappings (jna-platform has no Credential Manager API); **both are untested so far**.
   JNA is imported with `resolution:=optional`, so the bundle resolves without it.
 - The parent POM makes `maven-jar-plugin` use the bnd manifest; `bscode-launcher` (not a bundle)
