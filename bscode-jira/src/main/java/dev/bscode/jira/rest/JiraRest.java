@@ -15,6 +15,10 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.bscode.jira.JiraComment;
+import dev.bscode.jira.JiraFilter;
+import dev.bscode.jira.JiraProject;
+import dev.bscode.jira.JqlReference;
+import dev.bscode.jira.JqlSuggestion;
 import dev.bscode.jira.JiraIssue;
 import dev.bscode.jira.JiraIssueDetails;
 import dev.bscode.jira.JiraSite;
@@ -31,6 +35,10 @@ final class JiraRest implements JiraSite {
 
     private static final Pattern KEY = Pattern.compile("[A-Za-z][A-Za-z0-9_]*-[0-9]+");
     private static final Pattern TRANSITION = Pattern.compile("[0-9]+");
+    /** Suggestions come with the typed part in bold: {@code <b>In</b> Progress}. */
+    private static final Pattern MARKUP = Pattern.compile("<[^>]*>");
+    /** Enough for any site a person browses; stops a runaway paging loop. */
+    private static final int MAX_PROJECTS = 2000;
     private static final String LIST_FIELDS = "summary,status,issuetype,priority,assignee,updated";
     private static final String DETAIL_FIELDS = LIST_FIELDS + ",reporter,project,created,description,comment";
     /** Jira's own date format: {@code 2026-12-19T10:15:30.123+0000}. */
@@ -165,6 +173,132 @@ final class JiraRest implements JiraSite {
             return "";
         }
         return cloud ? Adf.toMarkdown(node) : node.asText("");
+    }
+
+    @Override
+    public List<JiraProject> projects() throws IOException, InterruptedException {
+        List<JiraProject> projects = new ArrayList<>();
+        if (cloud) {
+            // Cloud pages its project search (GET /project, all at once, is deprecated there).
+            int start = 0;
+            while (projects.size() < MAX_PROJECTS) {
+                JsonNode page = client.get(api + "/project/search", "startAt", String.valueOf(start), "maxResults", "100",
+                        "orderBy", "name");
+                if (page == null) {
+                    break;
+                }
+                JsonNode values = page.path("values");
+                values.forEach(p -> project(p, projects));
+                if (values.isEmpty() || page.path("isLast").asBoolean(true)) {
+                    break;
+                }
+                start += values.size();
+            }
+        } else {
+            JsonNode all = client.get(api + "/project");
+            if (all != null) {
+                all.forEach(p -> project(p, projects));
+            }
+        }
+        projects.sort(java.util.Comparator.comparing(JiraProject::name, String.CASE_INSENSITIVE_ORDER));
+        return projects;
+    }
+
+    private static void project(JsonNode p, List<JiraProject> into) {
+        String key = text(p.path("key"));
+        if (key != null && !key.isBlank()) {
+            into.add(new JiraProject(key, text(p.path("name"))));
+        }
+    }
+
+    @Override
+    public List<JiraFilter> favouriteFilters() throws IOException, InterruptedException {
+        JsonNode result = client.get(api + "/filter/favourite");
+        List<JiraFilter> filters = new ArrayList<>();
+        if (result != null) {
+            result.forEach(f -> {
+                String id = text(f.path("id"));
+                String jql = text(f.path("jql"));
+                if (id != null && jql != null) {
+                    filters.add(new JiraFilter(id, text(f.path("name")), jql));
+                }
+            });
+        }
+        return filters;
+    }
+
+    @Override
+    public JqlReference jqlReference() throws IOException, InterruptedException {
+        JsonNode data = client.get(api + "/jql/autocompletedata");
+        if (data == null) {
+            return JqlReference.EMPTY;
+        }
+        List<JqlReference.Field> fields = new ArrayList<>();
+        data.path("visibleFieldNames").forEach(f -> {
+            String name = text(f.path("value"));
+            if (name != null && !name.isBlank()) {
+                fields.add(new JqlReference.Field(name, plain(text(f.path("displayName"))), flag(f.path("searchable"), true),
+                        flag(f.path("orderable"), false), strings(f.path("operators")), strings(f.path("types"))));
+            }
+        });
+        List<JqlReference.Function> functions = new ArrayList<>();
+        data.path("visibleFunctionNames").forEach(f -> {
+            String name = text(f.path("value"));
+            if (name != null && !name.isBlank()) {
+                functions.add(new JqlReference.Function(name, plain(text(f.path("displayName"))),
+                        flag(f.path("isList"), false), strings(f.path("types"))));
+            }
+        });
+        return new JqlReference(fields, functions, strings(data.path("jqlReservedWords")));
+    }
+
+    @Override
+    public List<JqlSuggestion> jqlValues(String field, String typed) throws IOException, InterruptedException {
+        if (field == null || field.isBlank()) {
+            return List.of();
+        }
+        JsonNode result = client.get(api + "/jql/autocompletedata/suggestions", "fieldName", field, "fieldValue",
+                typed == null ? "" : typed);
+        List<JqlSuggestion> values = new ArrayList<>();
+        if (result != null) {
+            result.path("results").forEach(r -> {
+                String value = text(r.path("value"));
+                if (value != null && !value.isBlank()) {
+                    values.add(new JqlSuggestion(value, plain(text(r.path("displayName")))));
+                }
+            });
+        }
+        return values;
+    }
+
+    /** Jira sends some flags as the strings "true" and "false". */
+    private static boolean flag(JsonNode n, boolean otherwise) {
+        if (n.isBoolean()) {
+            return n.asBoolean();
+        }
+        if (n.isTextual()) {
+            return Boolean.parseBoolean(n.asText());
+        }
+        return otherwise;
+    }
+
+    private static List<String> strings(JsonNode array) {
+        List<String> list = new ArrayList<>();
+        array.forEach(n -> {
+            if (n.isTextual() && !n.asText().isBlank()) {
+                list.add(n.asText());
+            }
+        });
+        return list;
+    }
+
+    /** Text without HTML tags and entities, as Jira marks up suggestions. */
+    static String plain(String html) {
+        if (html == null) {
+            return null;
+        }
+        return MARKUP.matcher(html).replaceAll("").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&#39;", "'").replace("&amp;", "&");
     }
 
     private TextFormat format() {

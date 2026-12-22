@@ -8,6 +8,6 @@ class MessagesTest {
 
     @Test
     void everyTextIsDefinedAndUsed() throws Exception {
-        TranslationCheck.checkBundle();
+        TranslationCheck.checkBundle("tasks.builtin."); // BuiltInQueries: "tasks.builtin." + id
     }
 }
