@@ -186,7 +186,14 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   (kxml2, xmlpull…) end up in `bundles/`. The Felix framework's `animal-sniffer-annotations`
   dependency is excluded in the parent POM for the same reason.
 - Keychain backends: Linux uses `secret-tool` (libsecret-tools; secret via stdin; lookup exits 1 with
-  empty stderr when not found). macOS (Security.framework) and Windows (Credential Manager) use JNA
+  empty stderr when not found). Installers only *recommend* it (deb: `libsecret-tools`; rpm: the file
+  `/usr/bin/secret-tool`, added to jpackage's own spec template by `dev/package.py`, which takes it from the JDK
+  so OpenJDK's file stays out of the repo). With secret-tool but no keyring daemon, its D-Bus errors (no bus;
+  `org.freedesktop.secrets` not activatable, after a ~25 s activation timeout) become "no keyring service".
+  `KeychainWatch` checks in the background (`dbus-send` reading the service's `Collections`: no unlock, no
+  prompt, 10 s limit) and unregisters the `SecretStore` while nothing answers, re-checking every 30 s. The
+  store is registered at once and only taken away, so startup never waits; without `dbus-send` nothing changes.
+  macOS (Security.framework) and Windows (Credential Manager) use JNA
   with our own small mappings (jna-platform has no Credential Manager API); **both are untested so far**.
   JNA is imported with `resolution:=optional`, so the bundle resolves without it.
 - The parent POM makes `maven-jar-plugin` use the bnd manifest; `bscode-launcher` (not a bundle)
@@ -303,6 +310,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
     `HttpServer` as a Streamable HTTP server (Bearer token).
   - `bscode-logging`: levels, rules, rotation, JUL bridge. `bscode-process`: command lines, process trees,
     a crashed launcher's orphan stopped by `ProcessWatch`.
+  - `bscode-secret-keychain`: secret-tool's errors when no keyring answers, the reachability check against a
+    stand-in `dbus-send`, `KeychainWatch` (taken away, brought back, closed mid-wait).
   - `bscode-audit`: hash chain (edited, removed, reordered, forged lines), restart, crash mid-write,
     retention. Agent and keychain audit events with fakes (`AgentAuditTest`, `AuditedSecretStoreTest`).
   - `bscode-ui-kit`: themes, stylesheet rules (no `#hex` colors in `base.css`, every `-bs-*` color it

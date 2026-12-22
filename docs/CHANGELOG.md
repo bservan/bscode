@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Linux installers recommend secret-tool, which keeps secrets in the keyring: the `.deb` recommends
+  `libsecret-tools`, the `.rpm` the file `/usr/bin/secret-tool`. apt and dnf install it by default; it can
+  be left out (then secrets come from `env:NAME` only).
 - Tasks page: a project picker (the search is limited to that project); a Queries menu with built-in
   searches (assigned to me, reported, watched, recently updated or created, unassigned, current sprint),
   the filters starred in Jira, and queries saved in bscode per site (Save…, delete); JQL completion
@@ -174,6 +177,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Linux: when no keyring service is running (GNOME Keyring, KWallet, KeePassXC…), saving or reading a
+  secret says so and suggests `env:NAME`, instead of showing secret-tool's raw D-Bus error.
+- Linux: a background check (at most 10 s, no unlock prompt) finds out whether a keyring service answers.
+  When none does, Settings shows "No keychain" instead of "Secrets in Secret Service" and refuses to save a
+  secret at once instead of after D-Bus's 25 s wait; a keyring that starts later is picked up within 30 s.
+- Settings: a long error no longer squeezes the Save and Revert buttons to "…"; it wraps beside them.
 - Stopping a chat could switch the audit log off until the app restarted: the run's thread was
   interrupted while writing an entry, which closed the audit file for good ("Cannot write to the audit
   log" for every later event). Entries are now written in a way an interrupt can't break.

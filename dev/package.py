@@ -23,6 +23,32 @@ LOCALES = "en,tr,de,fr,es"
 # The dist's start scripts; an installed app starts through jpackage's launcher.
 SCRIPTS = ("bscode.sh", "bscode.cmd")
 ROOT = Path(__file__).resolve().parents[1]
+# Secrets go to the Secret Service through secret-tool (bscode-secret-keychain); without it the app still runs,
+# with env:NAME secrets only. So it's recommended (installed by default, can be left out), not required. The deb
+# names Debian's package in dev/packaging/linux/control; the rpm names the file, which every distribution's
+# package manager resolves whatever the package is called there.
+RPM_RECOMMENDS = "Recommends: /usr/bin/secret-tool"
+
+
+def rpm_spec(jpackage):
+    """jpackage's own spec template with our Recommends line, or None when it can't be read from the JDK.
+
+    jpackage takes a spec from --resource-dir only as a whole file; taking it from the JDK that builds the package
+    keeps it in step with that jpackage (and keeps OpenJDK's file out of this repository)."""
+    jdk = Path(jpackage).resolve().parents[1]
+    jimage = jdk / "bin" / "jimage"
+    with tempfile.TemporaryDirectory(prefix="bscode-spec-") as temporary:
+        found = subprocess.run([str(jimage), "extract", "--dir", temporary, "--include",
+                                "regex:.*/jdk/jpackage/internal/resources/template\\.spec", str(jdk / "lib" / "modules")],
+                               capture_output=True, text=True)
+        specs = list(Path(temporary).rglob("template.spec"))
+        if found.returncode != 0 or len(specs) != 1:
+            return None
+        spec = specs[0].read_text(encoding="utf-8")
+    anchor = "Autoreq: 0\n"
+    if spec.count(anchor) != 1:
+        return None
+    return spec.replace(anchor, anchor + RPM_RECOMMENDS + "\n")
 
 
 def main():
@@ -73,7 +99,7 @@ def main():
         # its sight. dev/packaging/linux holds the menu entry (StartupWMClass ties windows to it) and the deb's
         # control file (with its Maintainer).
         command += ["--linux-shortcut", "--linux-menu-group", "Development", "--linux-package-name", "bscode",
-                    "--linux-app-category", "devel", "--resource-dir", str(ROOT / "dev/packaging/linux"),
+                    "--linux-app-category", "devel", "--resource-dir", "RESOURCES",
                     "--linux-package-deps", "libgtk-3-0" if args.type == "deb" else "gtk3"]
     if system == "Windows" and args.type != "app-image":
         command += ["--win-menu", "--win-shortcut", "--win-dir-chooser"]
@@ -89,6 +115,16 @@ def main():
         shutil.copytree(source, payload, ignore=lambda folder, names: [n for n in names
                         if Path(folder) == source and n in SCRIPTS])
         command[command.index("--input") + 1] = str(boot.parent)
+        if "--resource-dir" in command:
+            resources = stage / "resources"
+            shutil.copytree(ROOT / "dev/packaging/linux", resources)
+            if args.type == "rpm":
+                spec = rpm_spec(shutil.which("jpackage"))
+                if spec is None:
+                    print("Warning: jpackage's spec template was not found; the rpm won't recommend secret-tool")
+                else:
+                    (resources / "bscode.spec").write_text(spec, encoding="utf-8")
+            command[command.index("--resource-dir") + 1] = str(resources)
         command += ["--app-content", str(payload)]
         # Our own runtime with only the modules the app needs (jpackage would otherwise take the whole JDK).
         runtime = stage / "runtime"

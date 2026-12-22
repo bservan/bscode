@@ -22,7 +22,7 @@ final class Backends {
             return new WindowsCredentialBackend();
         }
         Path secretTool = findOnPath("secret-tool");
-        return secretTool != null ? new SecretToolBackend(secretTool) : null;
+        return secretTool != null ? new SecretToolBackend(secretTool, findOnPath("dbus-send")) : null;
     }
 
     private static Path findOnPath(String program) {
