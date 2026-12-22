@@ -67,6 +67,24 @@ class JournalTest {
         return new ArrayList<>(Files.readAllLines(file, StandardCharsets.UTF_8));
     }
 
+    /** A stopped agent run interrupts its thread; the audit log must keep working for everyone after it. */
+    @Test
+    void anInterruptedThreadStillWritesAndLeavesTheJournalWorking() throws Exception {
+        try (Journal journal = new Journal(dir, clock)) {
+            journal.append("bscode-core-agent", toolCall(1));
+            Thread.currentThread().interrupt();
+            try {
+                journal.append("bscode-core-agent", toolCall(2));
+                assertTrue(Thread.currentThread().isInterrupted(), "the interrupt is kept for the caller");
+            } finally {
+                Thread.interrupted();
+            }
+            journal.append("bscode-core-agent", toolCall(3));
+        }
+        assertEquals(3, lines(dir.resolve("audit-2026-12-15.jsonl")).size());
+        assertEquals(List.of(), Journal.verify(dir));
+    }
+
     @Test
     void intactJournalVerifiesAndReadsBack() throws Exception {
         Path file = writeFive();

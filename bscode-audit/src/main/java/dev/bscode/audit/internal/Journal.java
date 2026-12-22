@@ -1,6 +1,7 @@
 package dev.bscode.audit.internal;
 
 import java.io.BufferedReader;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -22,6 +23,10 @@ import dev.bscode.audit.AuditEvent;
 /**
  * The audit files: {@code audit-<UTC date>.jsonl}, one chain across all files. Thread-safe.
  * Every line is forced to disk before {@link #append} returns.
+ * <p>
+ * Lines are written with a {@link FileOutputStream}, not a {@code FileChannel}: a channel is
+ * interruptible, and a write from an interrupted thread (a stopped agent run) closed it for good, so
+ * every later entry failed until the app restarted.
  */
 final class Journal implements AutoCloseable {
 
@@ -35,7 +40,7 @@ final class Journal implements AutoCloseable {
     private long seq;
     private String lastHash = JournalFormat.GENESIS;
     private LocalDate day;
-    private FileChannel out;
+    private FileOutputStream out;
 
     Journal(Path dir, Clock clock) throws IOException {
         this.dir = dir;
@@ -105,15 +110,11 @@ final class Journal implements AutoCloseable {
                 out.close();
             }
             day = today;
-            out = FileChannel.open(dir.resolve(PREFIX + today + SUFFIX), StandardOpenOption.CREATE,
-                    StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+            out = new FileOutputStream(dir.resolve(PREFIX + today + SUFFIX).toFile(), true);
         }
         String line = JournalFormat.line(seq + 1, now, source, event, lastHash);
-        ByteBuffer bytes = ByteBuffer.wrap((line + "\n").getBytes(StandardCharsets.UTF_8));
-        while (bytes.hasRemaining()) {
-            out.write(bytes);
-        }
-        out.force(false);
+        out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+        out.getFD().sync();
         seq++;
         lastHash = line.substring(line.length() - 66, line.length() - 2);
     }

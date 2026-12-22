@@ -123,6 +123,22 @@ class LoggingTest {
 
     // ---- files ----------------------------------------------------------------------------------
 
+    /** A cancelled task logs from an interrupted thread; the log file must keep working after it. */
+    @Test
+    void anInterruptedThreadStillLogsAndLeavesTheFileWorking() throws Exception {
+        RollingFile file = new RollingFile(dir, "bscode", 10_000, 2);
+        Thread.currentThread().interrupt();
+        try {
+            file.write("from an interrupted thread\n");
+            assertTrue(Thread.currentThread().isInterrupted(), "the interrupt is kept for the caller");
+        } finally {
+            Thread.interrupted();
+        }
+        file.write("afterwards\n");
+        file.close();
+        assertEquals(List.of("from an interrupted thread", "afterwards"), Files.readAllLines(file.current()));
+    }
+
     @Test
     void filesRotateBySizeAndKeepTheNewest() throws Exception {
         RollingFile file = new RollingFile(dir, "bscode", 100, 2);
