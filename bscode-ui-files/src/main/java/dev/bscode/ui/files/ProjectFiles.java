@@ -14,23 +14,33 @@ final class ProjectFiles {
     private static final Messages MSG = Messages.of(ProjectFiles.class);
     private static final int LIMIT = 4 * 1024 * 1024;
     final Path root;
+    /** The folder as it was given: it can differ from {@link #root} (a link above it, a Windows short name). */
+    private final Path given;
 
     ProjectFiles(Path folder) throws IOException {
         root = folder.toRealPath();
+        given = folder.toAbsolutePath().normalize();
         if (!Files.isDirectory(root)) throw new NotDirectoryException(folder.toString());
     }
 
     record Entry(Path path, boolean directory) {}
     record Document(Path path, byte[] original, String text, String eol, boolean bom) {}
 
+    /**
+     * The path inside the project, under {@link #root}: refused when it leads outside, through a link or into .git.
+     * It may start with the project folder in either form, the real one or the one it was opened with.
+     */
     private Path checked(Path path) throws IOException {
         Path normalized = path.toAbsolutePath().normalize();
-        if (!normalized.startsWith(root) || !normalized.equals(normalized.toRealPath()))
-            throw new IOException(MSG.get("files.path"));
-        for (Path part : root.relativize(normalized)) {
+        Path relative = normalized.startsWith(root) ? root.relativize(normalized)
+                : normalized.startsWith(given) ? given.relativize(normalized) : null;
+        if (relative == null) throw new IOException(MSG.get("files.path"));
+        Path inside = root.resolve(relative).normalize();
+        if (!inside.equals(inside.toRealPath())) throw new IOException(MSG.get("files.path"));
+        for (Path part : relative) {
             if (part.toString().equalsIgnoreCase(".git")) throw new IOException(MSG.get("files.path"));
         }
-        return normalized;
+        return inside;
     }
 
     List<Entry> list(Path directory) throws IOException {

@@ -8,6 +8,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -57,11 +58,16 @@ class ProcessWatchTest {
             assertTrue(ProcessTree.of(crasher.toHandle()).members().stream().noneMatch(child::equals),
                     "and nothing links it to the parent any more");
         }
-        assertEquals(List.of(child), watch.leftovers());
+        // Windows gives a console program its own console host (conhost.exe), a child that is stopped along with it.
+        assertEquals(List.of(child), watch.leftovers().stream().filter(p -> !isConsoleHost(p)).toList());
 
         watch.stop(Duration.ofSeconds(3));
         child.onExit().get(5, TimeUnit.SECONDS);
         assertFalse(child.isAlive());
+    }
+
+    private static boolean isConsoleHost(ProcessHandle process) {
+        return process.info().command().map(c -> c.toLowerCase(Locale.ROOT).endsWith("conhost.exe")).orElse(false);
     }
 
     @Test
