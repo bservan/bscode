@@ -10,6 +10,8 @@ app whose version starts with 0), so its changes are listed under the first rele
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
 ### Added
 
 - Continuous integration: GitHub Actions builds and tests every push to `main` and every pull request on
