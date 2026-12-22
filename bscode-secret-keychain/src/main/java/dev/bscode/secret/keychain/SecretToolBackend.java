@@ -30,6 +30,9 @@ final class SecretToolBackend implements KeychainBackend {
     private static final Pattern NO_SERVICE = Pattern.compile(
             "org\\.freedesktop\\.secrets|Could not connect|Cannot autolaunch D-Bus");
 
+    /** How long the reachability check waits for the Secret Service (D-Bus would wait 25 s to start one). */
+    static final int REACH_TIMEOUT_MILLIS = 10_000;
+
     /** Long enough for the user to answer a keyring unlock prompt. */
     private static final long TIMEOUT_SECONDS = 120;
 
@@ -37,9 +40,42 @@ final class SecretToolBackend implements KeychainBackend {
     }
 
     private final Path secretTool;
+    /** null: can't check, the keychain is taken as there (what secret-tool says shows on first use). */
+    private final Path dbusSend;
 
-    SecretToolBackend(Path secretTool) {
+    SecretToolBackend(Path secretTool, Path dbusSend) {
         this.secretTool = secretTool;
+        this.dbusSend = dbusSend;
+    }
+
+    /**
+     * Asks the Secret Service for its collections: a read that never unlocks anything or prompts. D-Bus starts
+     * the service if one is installed but not running; nothing answering within the time limit means none.
+     */
+    @Override
+    public boolean reachable() throws InterruptedException {
+        if (dbusSend == null) {
+            return true;
+        }
+        try {
+            Process process = new ProcessBuilder(dbusSend.toString(), "--session", "--print-reply",
+                    "--reply-timeout=" + REACH_TIMEOUT_MILLIS, "--dest=org.freedesktop.secrets",
+                    "/org/freedesktop/secrets", "org.freedesktop.DBus.Properties.Get",
+                    "string:org.freedesktop.Secret.Service", "string:Collections")
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            try {
+                if (!process.waitFor(REACH_TIMEOUT_MILLIS + 5_000L, TimeUnit.MILLISECONDS)) {
+                    process.destroyForcibly();
+                    return false;
+                }
+            } catch (InterruptedException e) {
+                process.destroyForcibly();
+                throw e;
+            }
+            return process.exitValue() == 0;
+        } catch (IOException e) {
+            return true; // dbus-send couldn't run: no answer either way
+        }
     }
 
     @Override

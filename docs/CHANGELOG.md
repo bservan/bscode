@@ -179,6 +179,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Linux: when no keyring service is running (GNOME Keyring, KWallet, KeePassXC…), saving or reading a
   secret says so and suggests `env:NAME`, instead of showing secret-tool's raw D-Bus error.
+- Linux: a background check (at most 10 s, no unlock prompt) finds out whether a keyring service answers.
+  When none does, Settings shows "No keychain" instead of "Secrets in Secret Service" and refuses to save a
+  secret at once instead of after D-Bus's 25 s wait; a keyring that starts later is picked up within 30 s.
 - Settings: a long error no longer squeezes the Save and Revert buttons to "…"; it wraps beside them.
 - Stopping a chat could switch the audit log off until the app restarted: the run's thread was
   interrupted while writing an entry, which closed the audit file for good ("Cannot write to the audit
