@@ -6,7 +6,7 @@
   <parent>
     <groupId>dev.bscode</groupId>
     <artifactId>bscode-parent</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0-SNAPSHOT</version>
   </parent>
   <artifactId>bscode-audit-i18n</artifactId>
   <name>bscode :: Audit :: translations</name>
