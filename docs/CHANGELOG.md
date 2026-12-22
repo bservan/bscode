@@ -9,6 +9,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Continuous integration: GitHub Actions builds and tests every push to `main` and every pull request on
+  Linux, Windows and macOS (the optional plugins too, when present).
+- Releases: `dev/release.py prepare <version>` sets the version, moves the `[Unreleased]` changelog entries
+  under it, commits, tags and starts the next version. A pushed tag builds the installers on each OS
+  (`.deb`, `.rpm`, `.msi`, `.dmg`) and drafts a GitHub release with them, checksums and the changelog entries.
+  `dev/package.py` takes its default version from the POM.
+- API baselining now has something to compare with: `dev/install-baseline.py` installs the last release's API
+  bundles from its tag into the local Maven repository (CI runs it before every Linux build).
+- Test coverage: `mvn verify -Pcoverage` runs every module's tests with JaCoCo, and `bscode-coverage` combines
+  them into one report of bscode's own classes; `dev/coverage.py` prints it per module. CI shows the totals
+  and keeps the report.
 - Linux installers recommend secret-tool, which keeps secrets in the keyring: the `.deb` recommends
   `libsecret-tools`, the `.rpm` the file `/usr/bin/secret-tool`. apt and dnf install it by default; it can
   be left out (then secrets come from `env:NAME` only).

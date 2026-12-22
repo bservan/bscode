@@ -32,7 +32,8 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   Changing `bscode-api` restarts everything, so keep it small and stable.
   `bnd-baseline-maven-plugin` (on `bscode-api` and `bscode-ui-kit`, `mvn verify`) enforces the versions
   against the last release: a method added to a `@ProviderType` interface needs a minor bump, to a
-  `@ConsumerType` interface a major bump. It skips with a warning until the first release exists.
+  `@ConsumerType` interface a major bump. The last release comes from its tag: `dev/install-baseline.py`
+  builds it into the local Maven repository (CI does on every Linux build); without one the check skips.
 - DS references to plugin services use `policy = DYNAMIC` (usually `GREEDY`). Any service can vanish mid-call.
 - `@Deactivate` must stop everything the bundle started (streams, threads, child processes, FX nodes);
   anything left running keeps the old class loader alive.
@@ -115,7 +116,7 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   `TranslationCheck.checkFragment(host)` (same keys and placeholders in every language); both come from
   the bscode-i18n test-jar. A key chosen at run time (`"prefix." + id`) is passed as a dynamic prefix;
   don't put a ternary inside `MSG.get(...)`. New fragment module: copy one (pom + test) and add it to
-  the root POM, its dependencyManagement and `bscode-dist`.
+  the root POM, its dependencyManagement, `bscode-dist` and `bscode-coverage`.
 - **Auditing:** security-relevant actions are reported to the bundle-scoped `AuditLog` service
   (`bscode-audit-api`) through an OPTIONAL DYNAMIC reference; reporting must never throw or block the FX
   thread. Never put secret values, prompts or answers in audit details. `bscode-audit` records
@@ -285,6 +286,13 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
 
 ## Testing
 
+- CI (`.github/workflows/ci.yml`): `mvn install` on Linux, Windows and macOS for every push to `main` and pull
+  request, then the optional plugins. Tests must pass on all three (paths, line endings, process handling).
+  Coverage: `mvn verify -Pcoverage` adds the JaCoCo agent everywhere and the `bscode-coverage` module (only in
+  that profile) combines the results, `dev/bscode/**` only; **a new module is added to its dependencies too**
+  (`dev/coverage.py --check`, run by CI, fails otherwise). `dev/coverage.py` prints the totals per module.
+- Releases: `dev/release.py prepare X.Y.Z` (version in every POM, changelog section, commit, tag `vX.Y.Z`, next
+  `-SNAPSHOT`); never pushes. The pushed tag runs `release.yml`: installers on each OS and a draft release.
 - Unit tests: JUnit 6, `mvn verify`. Fast, no UI, no network beyond 127.0.0.1, no keychain:
   - `bscode-core-agent`: the agent loop with scripted fake providers/tools (`Fakes`): tool calls,
     approvals, max steps, cancel, provider or tools removed mid-run (hot-swap).
@@ -422,4 +430,6 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
    `### path:LINE`, `-LINE` for a removed line, and entries naming no diff line stay in the text). GitHub
    posts them in the one review; GitLab as a discussion each, placed with the MR's `diff_refs`.
    Replies, suggestions, merging, new issues and PRs (done 2026-12-19). Not yet: applying a suggestion from bscode.
-7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). jpackage installers for each OS (JavaFX jars currently match the build OS only).
+7. ~~Unit tests + API baselining~~ (done 2026-12-15; no UI tests yet). ~~CI, release workflow with installers
+   built on each OS, coverage~~ (2026-12-22; Windows and macOS runs and installers not seen passing yet;
+   installers unsigned; macOS Apple silicon only).

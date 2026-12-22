@@ -1,0 +1,101 @@
+# Pushing a tag v1.2.3 (made by dev/release.py prepare) builds the installers, each on its own operating system
+# (the JavaFX jars and the Java runtime are platform-specific), and drafts a GitHub release with them and the
+# version's changelog entries. Publish the draft by hand after checking it.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  installers:
+    name: Installers (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            types: deb rpm
+          - os: windows-latest
+            types: msi
+          - os: macos-latest # Apple silicon
+            types: dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: The tag matches the POM version
+        shell: bash
+        run: |
+          pom="$(python dev/release.py version)"
+          if [ "v$pom" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't match the POM version $pom"
+            exit 1
+          fi
+
+      - name: Packaging tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fakeroot rpm
+
+      # jpackage (JDK 21) makes .msi files with WiX 3.
+      - name: Packaging tools (Windows)
+        if: runner.os == 'Windows'
+        run: choco install wixtoolset --no-progress -y
+
+      # CI tests main; the release commit changes only versions and the changelog.
+      - name: Build the distribution
+        run: mvn -B -ntp verify -DskipTests
+
+      - name: Build the installers
+        shell: bash
+        run: |
+          for type in ${{ matrix.types }}; do
+            python dev/package.py --type "$type" --version "${GITHUB_REF_NAME#v}"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: bscode-dist/target/installers/*
+          if-no-files-found: error
+
+  release:
+    name: Draft the release
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: installers
+          merge-multiple: true
+
+      - name: Draft a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 dev/release.py notes "${GITHUB_REF_NAME#v}" > notes.md
+          (cd installers && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "bscode ${GITHUB_REF_NAME#v}" --notes-file notes.md installers/*

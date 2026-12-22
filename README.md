@@ -32,10 +32,14 @@ The editor supports UTF-8 text up to 4 MiB with consistent line endings.
 mvn clean verify                           # build, unit tests, API baselining
 bscode-dist/target/bscode/bscode.sh        # Windows: bscode.cmd
 python3 dev/package.py                     # native package for this build OS (Linux: .deb by default)
+mvn clean verify -Pcoverage                # the same, plus one test coverage report for all modules
+python3 dev/coverage.py                    # coverage per module (report: bscode-coverage/target/site/jacoco-aggregate)
 ```
 
-`verify` also runs API baselining: once a release exists, the build fails when an API package
-changes without the right `@Version` bump (the report is in `<module>/target/baseline/`).
+`verify` also runs API baselining: the build fails when an API package changes without the right
+`@Version` bump (the report is in `<module>/target/baseline/`). It compares with the last release,
+which `python3 dev/install-baseline.py` builds from its tag into the local Maven repository (CI does
+this on every build); without one the check is skipped.
 
 By default it talks to Ollama on `http://localhost:11434/v1`. To use other servers, see `conf/` below.
 
@@ -134,6 +138,25 @@ After `mvn clean verify`, run `python3 dev/package.py`. The script builds an app
 native installer supported by the host operating system (`deb`/`rpm` on Linux, `msi`/`exe` on
 Windows, `dmg`/`pkg` on macOS). Packaged launches keep editable configuration and plugins under
 the user's bscode data directory. Build a native installer on its target OS.
+
+### CI and releases
+
+GitHub Actions (`.github/workflows/ci.yml`) builds and tests every push to `main` and every pull
+request on Linux, Windows and macOS; the Linux run also checks API versions against the last release
+and attaches the coverage report (summary on the run's page).
+
+To release, on an up-to-date `main` with the changes listed under `[Unreleased]` in
+`docs/CHANGELOG.md`:
+
+```sh
+python3 dev/release.py prepare 0.1.0       # version 0.1.0, changelog, commit, tag v0.1.0, then 0.2.0-SNAPSHOT
+git push origin main v0.1.0                # after checking the two commits
+```
+
+Pushing the tag starts `.github/workflows/release.yml`: each OS builds its installers (`.deb` and
+`.rpm`, `.msi`, `.dmg` for Apple silicon), and a draft GitHub release collects them with
+`SHA256SUMS` and the version's changelog entries. Publish the draft after checking it. The
+installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn about them.
 
 ## Rules for bundles (hot-swap)
 

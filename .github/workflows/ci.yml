@@ -1,0 +1,84 @@
+# Builds and tests every push to main and every pull request on Linux, Windows and macOS.
+# Linux also checks API versions against the last release and measures test coverage.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      # Tests compare text: keep the repository's LF line endings on Windows too.
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the release tags, for the API baseline
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Coverage module lists every module
+        if: runner.os == 'Linux'
+        run: python3 dev/coverage.py --check
+
+      - name: Install the last release as the API baseline
+        if: runner.os == 'Linux'
+        run: python3 dev/install-baseline.py
+
+      # install, not verify: the optional plugins build against the installed bundles.
+      - name: Build and test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            mvn -B -ntp install -Pcoverage
+          else
+            mvn -B -ntp install
+          fi
+
+      - name: Build and test the optional plugins
+        if: hashFiles('plugins/pom.xml') != ''
+        run: mvn -B -ntp -f plugins/pom.xml verify
+
+      - name: Coverage summary
+        if: runner.os == 'Linux'
+        run: python3 dev/coverage.py --markdown >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the coverage report
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: bscode-coverage/target/site/jacoco-aggregate
+          retention-days: 14
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.os }}
+          path: |
+            **/target/surefire-reports
+            **/target/baseline
+          retention-days: 14

@@ -123,6 +123,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <bnd.version>7.5.0</bnd.version>
+    <jacoco.version>0.8.16</jacoco.version>
     <javafx.version>21.0.13</javafx.version>
     <jackson.version>2.23.1</jackson.version>
     <kotlin.version>2.5.0</kotlin.version>
@@ -385,7 +386,43 @@ Bundle-License: Apache-2.0;link="https://www.apache.org/licenses/LICENSE-2.0"
           <artifactId>maven-resources-plugin</artifactId>
           <version>3.3.1</version>
         </plugin>
+        <plugin>
+          <groupId>org.jacoco</groupId>
+          <artifactId>jacoco-maven-plugin</artifactId>
+          <version>${jacoco.version}</version>
+        </plugin>
       </plugins>
     </pluginManagement>
   </build>
+
+  <!--
+    Test coverage: mvn verify -Pcoverage. Every module's tests run with the JaCoCo agent, and bscode-coverage
+    combines them into one report of bscode's own classes (bscode-coverage/target/site/jacoco-aggregate,
+    summary: python3 dev/coverage.py). Modules without tests count as 0%.
+  -->
+  <profiles>
+    <profile>
+      <id>coverage</id>
+      <modules>
+        <module>bscode-coverage</module>
+      </modules>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.jacoco</groupId>
+            <artifactId>jacoco-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>prepare-agent</id>
+                <goals><goal>prepare-agent</goal></goals>
+                <configuration>
+                  <includes><include>dev/bscode/**</include></includes>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

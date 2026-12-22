@@ -51,6 +51,13 @@ def rpm_spec(jpackage):
     return spec.replace(anchor, anchor + RPM_RECOMMENDS + "\n")
 
 
+def project_version():
+    """The root POM's version without -SNAPSHOT (jpackage takes numbers only)."""
+    text = (ROOT / "pom.xml").read_text(encoding="utf-8")
+    match = re.search(r"<artifactId>bscode-parent</artifactId>\s*<version>([^<]+)</version>", text)
+    return match.group(1).removesuffix("-SNAPSHOT") if match else "0.1.0"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     system = platform.system()
@@ -58,7 +65,8 @@ def main():
     if system not in formats:
         parser.error("Unsupported operating system: " + system)
     parser.add_argument("--type", choices=("app-image",) + formats[system], default=formats[system][0])
-    parser.add_argument("--version", default="0.1.0", help="Numeric release version for jpackage")
+    parser.add_argument("--version", default=project_version(),
+                        help="Numeric version for jpackage (default: the POM's, without -SNAPSHOT)")
     parser.add_argument("--input", type=Path, default=Path(__file__).resolve().parents[1] / "bscode-dist/target/bscode")
     parser.add_argument("--dest", type=Path, default=Path(__file__).resolve().parents[1] / "bscode-dist/target/installers")
     parser.add_argument("--copyright", default="Copyright (C) 2026 The bscode authors", help="Copyright line")
