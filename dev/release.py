@@ -2,7 +2,7 @@
 """Cut a release locally, and the small helpers the release workflow uses.
 
   release.py prepare 0.1.0 [--next 0.2.0] [--dry-run]
-      On a clean main: set every POM to 0.1.0, move the changelog's [Unreleased] entries under
+      On a clean main at 0.1.0-SNAPSHOT (or a lower snapshot, to skip ahead): set every POM to 0.1.0, move the changelog's [Unreleased] entries under
       "## [0.1.0] - <today>", commit, tag v0.1.0, then set the next version (0.2.0-SNAPSHOT) and commit.
       Nothing is pushed: check the two commits, then `git push origin main v0.1.0`. Pushing the tag starts
       .github/workflows/release.yml, which builds the installers and drafts a GitHub release.
@@ -61,6 +61,10 @@ def set_version(old, new, dry_run):
         sys.exit("No POM has the version " + old)
 
 
+def numbers(version):
+    return tuple(int(part) for part in version.split("."))
+
+
 def section(text, version):
     """The entries under "## [version]" (up to the next "## " heading), without the heading."""
     match = re.search(r"^## \[" + re.escape(version) + r"\][^\n]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
@@ -76,8 +80,11 @@ def prepare(args):
     if not RELEASE.fullmatch(following):
         sys.exit("Use a next version such as 0.2.0")
     current = project_version()
-    if current != version + "-SNAPSHOT":
-        sys.exit(f"The POMs say {current}; a release of {version} starts from {version}-SNAPSHOT")
+    base = current.removesuffix("-SNAPSHOT")
+    if base == current or not RELEASE.fullmatch(base):
+        sys.exit(f"The POMs say {current}; a release starts from a -SNAPSHOT version")
+    if numbers(version) < numbers(base):
+        sys.exit(f"The POMs say {current}: release {base} or a higher version, not {version}")
     branch = git("rev-parse", "--abbrev-ref", "HEAD", capture=True)
     if branch != "main" and not args.any_branch:
         sys.exit(f"On {branch}: releases are cut from main (or pass --any-branch)")

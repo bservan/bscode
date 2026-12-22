@@ -149,9 +149,12 @@ To release, on an up-to-date `main` with the changes listed under `[Unreleased]`
 `docs/CHANGELOG.md`:
 
 ```sh
-python3 dev/release.py prepare 0.1.0       # version 0.1.0, changelog, commit, tag v0.1.0, then 0.2.0-SNAPSHOT
-git push origin main v0.1.0                # after checking the two commits
+python3 dev/release.py prepare 1.0.0       # version 1.0.0, changelog, commit, tag v1.0.0, then 1.1.0-SNAPSHOT
+git push origin main v1.0.0                # after checking the two commits
 ```
+
+A release may skip ahead of the current snapshot (from `0.2.0-SNAPSHOT` to `1.0.0`). Versions start at
+1.0: jpackage refuses to build a macOS app whose version starts with 0.
 
 Pushing the tag starts `.github/workflows/release.yml`: each OS builds its installers (`.deb` and
 `.rpm`, `.msi`, `.dmg` for Apple silicon), and a draft GitHub release collects them with

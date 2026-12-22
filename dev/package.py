@@ -74,7 +74,9 @@ def main():
     parser.add_argument("--verbose", action="store_true", help="Show jpackage's steps and the resources it uses")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", args.version):
-        parser.error("Use a numeric version such as 0.1.0")
+        parser.error("Use a numeric version such as 1.0.0")
+    if system == "Darwin" and int(args.version.split(".")[0]) < 1:
+        parser.error("macOS needs a version of 1.0 or higher (jpackage refuses a first number of 0)")
     tools = ["jpackage", "jlink"] + ({"deb": ["fakeroot", "dpkg-deb"], "rpm": ["rpmbuild"]}.get(args.type, []))
     for tool in tools:
         if not shutil.which(tool):

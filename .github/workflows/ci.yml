@@ -37,7 +37,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # Not setup-java's cache: it has no fallback, so a release commit (every POM changes) starts empty and
+      # downloads everything at once, which Maven Central refuses (429). The newest cache is reused instead.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - name: Coverage module lists every module
         if: runner.os == 'Linux'

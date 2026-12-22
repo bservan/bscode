@@ -5,9 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 [Semantic Versioning](https://semver.org/). API packages are versioned separately with `@Version`
 (see `CLAUDE.md`).
 
-## [Unreleased]
+The tag `v0.1.0` marks the API baseline only: no release was published for it (jpackage can't build a macOS
+app whose version starts with 0), so its changes are listed under the first release.
 
-## [0.1.0] - 2026-12-22
+## [Unreleased]
 
 ### Added
 

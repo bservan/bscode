@@ -292,7 +292,9 @@ A cross-platform desktop AI client: chat, agent mode with tools, local or remote
   that profile) combines the results, `dev/bscode/**` only; **a new module is added to its dependencies too**
   (`dev/coverage.py --check`, run by CI, fails otherwise). `dev/coverage.py` prints the totals per module.
 - Releases: `dev/release.py prepare X.Y.Z` (version in every POM, changelog section, commit, tag `vX.Y.Z`, next
-  `-SNAPSHOT`); never pushes. The pushed tag runs `release.yml`: installers on each OS and a draft release.
+  `-SNAPSHOT`; may skip ahead of the snapshot); never pushes. The pushed tag runs `release.yml`: installers on
+  each OS and a draft release. Versions are 1.0 or higher (jpackage refuses `0.x` on macOS); `v0.1.0` is a tag
+  only, the first API baseline, with no published release.
 - Unit tests: JUnit 6, `mvn verify`. Fast, no UI, no network beyond 127.0.0.1, no keychain:
   - `bscode-core-agent`: the agent loop with scripted fake providers/tools (`Fakes`): tool calls,
     approvals, max steps, cancel, provider or tools removed mid-run (hot-swap).
