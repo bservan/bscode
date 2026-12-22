@@ -52,9 +52,9 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            mvn -B -ntp install -Pcoverage
+            mvn -B -ntp --fail-at-end install -Pcoverage
           else
-            mvn -B -ntp install
+            mvn -B -ntp --fail-at-end install
           fi
 
       - name: Build and test the optional plugins
