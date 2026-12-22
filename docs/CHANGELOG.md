@@ -171,6 +171,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Stopping a chat could switch the audit log off until the app restarted: the run's thread was
   interrupted while writing an entry, which closed the audit file for good ("Cannot write to the audit
   log" for every later event). Entries are now written in a way an interrupt can't break.
+- The Plugins page said "Done. The list updates as the plugin loads." as soon as it opened, and after
+  Refresh or loading the repository; it now says so only after installing, updating or removing a plugin.
 - Tables in answers: a column no longer shrinks to one letter when the table is wider than the chat
   (each column keeps at least its longest word, and short text stays on one line). Tool output in the
   chat keeps its lines (file contents with line numbers, command output), with long lines scrolling
