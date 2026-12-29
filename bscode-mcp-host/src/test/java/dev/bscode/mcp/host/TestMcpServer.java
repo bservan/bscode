@@ -55,12 +55,17 @@ public final class TestMcpServer {
                                         + System.getenv("HTTPS_PROXY") + "|"
                                         + new File("").getAbsolutePath(), false)),
                         tool("crash", "Exits the server a moment after answering", NO_ARGS, false, (exchange, req) -> {
-                            Thread.ofVirtual().start(() -> {
+                            // A platform thread, not a virtual one: on CI runners the exit sometimes came ~30 s
+                            // late. Cause not confirmed; virtual-thread scheduling on few cores is one suspect.
+                            Thread.ofPlatform().daemon().start(() -> {
                                 try {
                                     Thread.sleep(300);
                                 } catch (InterruptedException e) {
                                     // exit anyway
                                 }
+                                // In the status text if the test fails: shows when the exit really began.
+                                System.err.println("crashing now at " + java.time.Instant.now());
+                                System.err.flush();
                                 Runtime.getRuntime().halt(3);
                             });
                             return text("bye", false);

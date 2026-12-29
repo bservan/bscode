@@ -282,7 +282,9 @@ class McpServerConnectionTest {
 
         assertEquals("bye", call(c, "test__crash", "{}").content());
 
-        await("the failure", () -> c.status().state() == ConnectionStatus.State.FAILED);
+        long asked = System.currentTimeMillis();
+        await("the failure (asked at " + java.time.Instant.ofEpochMilli(asked) + ")",
+                () -> c.status().state() == ConnectionStatus.State.FAILED);
         assertTrue(c.statusText().contains("exit code 3"), c.statusText());
         assertTrue(c.tools().isEmpty(), "no tools from a server that is gone");
         await("its helper to stop", () -> ProcessHandle.of(helperPid).map(p -> !p.isAlive()).orElse(true));
